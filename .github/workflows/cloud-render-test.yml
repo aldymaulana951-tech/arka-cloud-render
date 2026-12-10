@@ -1,0 +1,112 @@
+name: Arka Cloud Render Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: Composition ID
+        required: true
+        default: AnimatedShortsTest
+      frames:
+        description: Frame range, for example 180-239
+        required: true
+        default: 180-239
+      chunks:
+        description: Number of parallel chunks (1-20)
+        required: true
+        default: "4"
+      scale:
+        description: Render scale
+        required: true
+        default: "0.5"
+      props:
+        description: JSON props
+        required: false
+        default: "{}"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          frames = "${{ inputs.frames }}"
+          chunks = max(1, min(20, int("${{ inputs.chunks }}")))
+          start_s, end_s = frames.split("-")
+          start, end = int(start_s), int(end_s)
+          total = end - start + 1
+          chunks = min(chunks, total)
+          base = total // chunks
+          rem = total % chunks
+          items = []
+          cur = start
+          for i in range(chunks):
+              size = base + (1 if i < rem else 0)
+              items.append({"index": i, "start": cur, "end": cur + size - 1})
+              cur += size
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=" + json.dumps({"include": items}) + "\n")
+          print(items)
+          PY
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Render chunk
+        shell: bash
+        run: |
+          mkdir -p out
+          start_ts=$(date +%s)
+          npx remotion render src/index.ts "${{ inputs.composition }}" "out/chunk-${{ matrix.index }}.mp4" \
+            --frames=${{ matrix.start }}-${{ matrix.end }} \
+            --scale=${{ inputs.scale }} \
+            --concurrency=1 \
+            --timeout=180000 \
+            --props='${{ inputs.props }}'
+          echo "chunk ${{ matrix.index }} frames ${{ matrix.start }}-${{ matrix.end }} seconds $(( $(date +%s) - start_ts ))" | tee "out/chunk-${{ matrix.index }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.index }}
+          path: out/
+          retention-days: 7
+
+  merge:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+      - name: Merge chunks
+        shell: bash
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ls -lh chunks
+          cat chunks/*.txt
+          for f in $(ls chunks/chunk-*.mp4 | sort -V); do echo "file '$PWD/$f'"; done > list.txt
+          cat list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy arka-cloud-render.mp4
+          ffprobe -v error -show_entries format=duration -show_entries stream=width,height,r_frame_rate -of default=noprint_wrappers=1 arka-cloud-render.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arka-cloud-render
+          path: arka-cloud-render.mp4
+          retention-days: 7

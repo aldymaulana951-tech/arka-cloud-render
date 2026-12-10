@@ -1,0 +1,33 @@
+{
+  "name": "remotion-tiktok",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts TestTikTok out/test-tiktok.mp4",
+    "still": "remotion still src/index.ts TestTikTok out/test-tiktok.png --frame=45",
+    "render:episode1": "remotion render src/index.ts SuperheroMechaEpisode1 ../tiktok-animasi/superhero-mecha-ep1-remotion/tiktok-superhero-mecha-ep1-remotion.mp4 --overwrite",
+    "still:episode1": "remotion still src/index.ts SuperheroMechaEpisode1 ../tiktok-animasi/superhero-mecha-ep1-remotion/poster-superhero-mecha-ep1-remotion.png --frame=2850 --overwrite"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/three": "^4.0.549",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2"
+  }
+}
