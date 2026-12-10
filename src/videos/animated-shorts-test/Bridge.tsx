@@ -56,18 +56,18 @@ const easeOut = (v: number) => 1 - (1 - clamp01(v)) ** 3;
  *  Background stays frozen on the stage-3 frame-200 framing so the character is what changes. */
 const arkaAt = (f: number): { pose: ArkaPose; x: number; y: number; phase: number; blink: number; beamTilt: number; bohong: number; mecha: number; glow: number } => {
   const blink = (f >= 14 && f < 18) || (f >= 98 && f < 100) ? 1 : 0;
-  if (f < 30) return { pose: "stand", x: 9.6, y: 6, phase: 0, blink, beamTilt: 0, bohong: 0, mecha: 0, glow: 0 };
-  if (f < 60) { const u = (f - 30) / 30; return { pose: "run", x: 9.6 - 2.4 * u, y: 6, phase: ((f - 30) / 30) * 2.4, blink: 0, beamTilt: 0, bohong: 0, mecha: 0, glow: 0 }; }
+  if (f < 30) return { pose: "stand", x: 9.3, y: 6, phase: 0, blink, beamTilt: 0, bohong: 0, mecha: 0, glow: 0 };
+  if (f < 60) { const u = (f - 30) / 30; return { pose: "run", x: 9.3 - 0.9 * u, y: 6, phase: ((f - 30) / 30) * 2.4, blink: 0, beamTilt: 0, bohong: 0, mecha: 0, glow: 0 }; }
   if (f < 90) {
     const u = (f - 60) / 30, jump = Math.sin(Math.PI * clamp01(u * 1.15)) * 1.5;
-    return { pose: "catch", x: 7.2 - 0.4 * u, y: 6 + jump, phase: 0, blink: 0, beamTilt: 0.1 * Math.sin(u * 9) * (1 - u), bohong: 0, mecha: 0, glow: 0 };
+    return { pose: "catch", x: 8.4 - 0.2 * u, y: 6 + jump, phase: 0, blink: 0, beamTilt: 0.1 * Math.sin(u * 9) * (1 - u), bohong: 0, mecha: 0, glow: 0 };
   }
   if (f < 120) {
     const pop = easeOut((f - 94) / 6), pulse = 1 + 0.05 * Math.sin((f - 94) / 3);
-    return { pose: "alert", x: 6.8, y: 6, phase: 0, blink, beamTilt: 0, bohong: f < 94 ? 0 : pop * pulse, mecha: 0, glow: 0 };
+    return { pose: "alert", x: 8.2, y: 6, phase: 0, blink, beamTilt: 0, bohong: f < 94 ? 0 : pop * pulse, mecha: 0, glow: 0 };
   }
   const u = (f - 120) / 30;
-  return { pose: "watch", x: 6.8, y: 6, phase: 0, blink: f >= 132 && f < 136 ? 1 : 0, beamTilt: 0,
+  return { pose: "watch", x: 8.2, y: 6, phase: 0, blink: f >= 132 && f < 136 ? 1 : 0, beamTilt: 0,
     bohong: Math.max(0, 1 - u * 2.2), mecha: easeOut(u * 1.6), glow: 0.55 + 0.45 * Math.sin(f / 4) };
 };
 const previewToggles = (): PreviewToggles => {
@@ -179,7 +179,7 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
     s4kit.arka.mesh.position.set(a.x, a.y, -30.8);
     s4kit.arka.mesh.rotation.set(0, Math.atan2(cam.position.x - a.x, cam.position.z + 30.8), 0);
     const squash = f >= 86 && f < 92 ? 0.95 : 1;
-    s4kit.arka.mesh.scale.set(a.pose === "run" ? -1.15 : 1.15, 1.15 * squash, 1.15); // screen-right is -x here
+    s4kit.arka.mesh.scale.set(1.55, 1.55 * squash, 1.55); // card yaw flips side view; mirror so he runs screen-right // screen-right is -x here
     s4kit.blob.r = s4kit.pool.req("blob|contact|arka", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
     s4kit.blob.mesh.visible = true;
     s4kit.blob.mesh.position.set(a.x, 6.03, -30.8);
@@ -190,9 +190,9 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
     if (s4kit.bohong.mesh.visible) {
       s4kit.bohong.r = s4kit.pool.req("bohong", 640, 300, 1, drawBohong);
       s4kit.bohong.use(false);
-      s4kit.bohong.mesh.position.set(a.x - 1.45, a.y + 2.95, -30.6);
+      s4kit.bohong.mesh.position.set(a.x - 1.7, a.y + 3.9, -30.6);
       s4kit.bohong.mesh.quaternion.copy(cam.quaternion);
-      s4kit.bohong.mesh.scale.set(1.9 * a.bohong, 0.89 * a.bohong, 1);
+      s4kit.bohong.mesh.scale.set(2.3 * a.bohong, 1.08 * a.bohong, 1);
     }
     s4kit.mecha.mesh.visible = a.mecha > 0.02;
     if (s4kit.mecha.mesh.visible) {
@@ -200,9 +200,9 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
       s4kit.mecha.r = s4kit.pool.req(`mecha|${gq}`, 700, 900, 1, (p) => drawMecha(p, gq));
       s4kit.mecha.use(false);
       // slides in from behind the right tower, cropped by the frame edge, eye glowing
-      s4kit.mecha.mesh.position.set(0.6 + 2.8 * a.mecha, 10.8, -22);
+      s4kit.mecha.mesh.position.set(0.8 + 3.0 * a.mecha, 10.4, -22);
       s4kit.mecha.mesh.quaternion.copy(cam.quaternion);
-      s4kit.mecha.mesh.scale.set(5.2, 6.7, 1);
+      s4kit.mecha.mesh.scale.set(4.7, 6.0, 1);
     }
     s4kit.pool.flush();
     s4kit.arka.bind(); s4kit.blob.bind(); s4kit.bohong.bind(); s4kit.mecha.bind();

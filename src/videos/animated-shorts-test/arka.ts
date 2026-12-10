@@ -24,7 +24,7 @@ export type ArkaPose = "stand" | "run" | "catch" | "alert" | "watch";
 const hoodieFront = (p: Pen) => {
   const dark = shade(ARKA.jacket, 0.72), darker = shade(ARKA.jacket, 0.55);
   // hood resting on the shoulders, peeking out both sides of the neck
-  p.poly([[238, 408], [262, 372], [300, 362], [338, 372], [362, 408], [344, 428], [300, 414], [256, 428]], dark, 7);
+  p.poly([[234, 446], [256, 408], [300, 398], [344, 408], [366, 446], [344, 464], [300, 450], [256, 464]], dark, 7);
   // zipper
   p.stroke([[300, 420], [300, 648]], 5, darker);
   for (let y = 436; y < 640; y += 22) p.dot(300, y, 2.6, "#cfd8d2");
@@ -44,7 +44,7 @@ const hoodieFront = (p: Pen) => {
 /** side-view hoodie hints: hood bump behind the neck + pocket slash */
 const hoodieSide = (p: Pen) => {
   const dark = shade(ARKA.jacket, 0.72);
-  p.poly([[238, 430], [252, 382], [292, 372], [300, 420], [272, 446]], dark, 7);
+  p.poly([[230, 452], [246, 408], [284, 400], [292, 444], [262, 466]], dark, 7);
   p.stroke([[318, 560], [344, 606]], 5, shade(ARKA.jacket, 0.55));
 };
 
