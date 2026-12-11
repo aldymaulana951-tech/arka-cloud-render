@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, getInputProps, staticFile, useCurrentFrame } from "remotion";
+import { ArkaSubtitle } from "./subtitle";
 import { BridgeShort } from "./Bridge";
 
 /** Stage 8 master (format/teknis final dari klip 15 detik — BUKAN Episode 1 lima menit).
@@ -26,7 +27,6 @@ export const ArkaStage8: React.FC = () => {
   const f = useCurrentFrame();
   const on = (getInputProps() as { master?: { stage8?: boolean } }).master?.stage8 !== false;
   const cue = CUES.find((c) => f >= c.from && f < c.to);
-  const cueIn = cue ? Math.min(1, (f - cue.from) / 6) : 0;
   const fade = Math.min(1, f / 10, Math.max(0, (450 - f) / 12));
   return (
     <AbsoluteFill style={{ backgroundColor: "#0b0e14" }}>
@@ -40,16 +40,7 @@ export const ArkaStage8: React.FC = () => {
           <div style={{ fontSize: 40, fontWeight: 700 }}>Rahasia yang Tak Terlihat</div>
         </div>
       )}
-      {on && cue && (
-        <div style={{ position: "absolute", bottom: 430, left: 50, right: 170, textAlign: "center",
-          fontFamily: "Arial, Helvetica, sans-serif", fontSize: 64, fontWeight: 800, lineHeight: 1.25,
-          color: "#fff", opacity: cueIn, transform: `translateY(${(1 - cueIn) * 14}px)` }}>
-          <span style={{ backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 24,
-            padding: "10px 26px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
-            {cue.text}
-          </span>
-        </div>
-      )}
+      {on && cue && <ArkaSubtitle cue={cue} frame={f} />}
       {on && f >= 405 && (
         <div style={{ position: "absolute", top: 110, left: 0, right: 0, textAlign: "center",
           fontFamily: "Arial, Helvetica, sans-serif", color: "#fff",

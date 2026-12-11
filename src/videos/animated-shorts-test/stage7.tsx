@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, getInputProps, staticFile, useCurrentFrame } from "remotion";
+import { ArkaSubtitle } from "./subtitle";
 import { BridgeShort } from "./Bridge";
 
 /** Stage 7: audio + subtitle test (15 s = stage-6 beat looped 3x under one narration arc).
@@ -22,7 +23,6 @@ export const ArkaStage7: React.FC = () => {
   const f = useCurrentFrame();
   const on = (getInputProps() as { audio?: { stage7?: boolean } }).audio?.stage7 !== false;
   const cue = CUES.find((c) => f >= c.from && f < c.to);
-  const cueIn = cue ? Math.min(1, (f - cue.from) / 6) : 0;
   return (
     <AbsoluteFill style={{ backgroundColor: "#87b5d9" }}>
       {[0, 150, 300].map((from) => (
@@ -39,16 +39,7 @@ export const ArkaStage7: React.FC = () => {
           <div style={{ fontSize: 40, fontWeight: 700 }}>Tes Tahap 7 — Audio &amp; Subtitle</div>
         </div>
       )}
-      {on && cue && (
-        <div style={{ position: "absolute", bottom: 430, left: 50, right: 170, textAlign: "center",
-          fontFamily: "Arial, Helvetica, sans-serif", fontSize: 64, fontWeight: 800, lineHeight: 1.25,
-          color: "#fff", opacity: cueIn, transform: `translateY(${(1 - cueIn) * 14}px)` }}>
-          <span style={{ backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 24,
-            padding: "10px 26px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
-            {cue.text}
-          </span>
-        </div>
-      )}
+      {on && cue && <ArkaSubtitle cue={cue} frame={f} />}
       {on && f >= 405 && (
         <div style={{ position: "absolute", top: 110, left: 0, right: 0, textAlign: "center",
           fontFamily: "Arial, Helvetica, sans-serif", color: "#fff",
