@@ -688,10 +688,11 @@ const lightAt = (x: number) => {
       sky: "#" + col(P.sky, Q.sky).getHexString(), ground: "#" + col(P.ground, Q.ground).getHexString() } };
 };
 
-const Inner: React.FC<{ kit: Kit; preview: PreviewToggles }> = ({ kit, preview }) => {
+const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number }> = ({ kit, preview, journeyFrame }) => {
   const f = useCurrentFrame();
+  const jf = journeyFrame ?? f; // episode time-warp: dwell holds stretch journey beats
   const { camera, scene } = useThree();
-  const a = beatAt(f);
+  const a = beatAt(jf);
   const L = lightAt(a.x);
   const rig = useMemo(() => {
     const root = new THREE.Group();
@@ -819,7 +820,7 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles }> = ({ kit, preview }
   if (a.other.v) {
     poseHuman(rig.other3d, a.other.walking ? "walk" : "alert", a.other.phase, f, 0);
     rig.other3d.group.position.set(a.other.x, -0.03, a.other.z);
-    rig.other3d.group.rotation.y = a.other.walking ? (f < 175 ? -1.05 : -0.95) : -0.45;
+    rig.other3d.group.rotation.y = a.other.walking ? (jf < 175 ? -1.05 : -0.95) : -0.45;
   }
   rig.otherBlob.r = rig.pool.req("blob|contact|other", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
   rig.otherBlob.mesh.visible = a.other.v;
@@ -900,6 +901,44 @@ export const ArkaEpisode1Backgrounds: React.FC = () => {
         <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 2 }}>{zone + 1} • {BG_PLACES[zone].name}</div>
         <div style={{ fontSize: 36, fontWeight: 700, marginTop: 8 }}>{BG_PLACES[zone].job}</div>
       </div>
+    </AbsoluteFill>
+  );
+};
+
+/** Episode 1 (150 s implemented cut): the SAME connected 3D journey, time-warped so
+ *  dialogue/narration dwell at each place while travel/action keep readable speed.
+ *  Anchors [episodeFrame, journeyFrame]: pasar hook+intro, run to proyek, beam catch
+ *  (slow-motion fall), run to gang, BOHONG confrontation, liar leaves, stairs, roof
+ *  mecha cliffhanger. Continuity unchanged: every entry/exit stays visible, only the
+ *  BOHONG label pops. Full 5-minute script: quality-upgrade/episode1/naskah-episode1.md */
+export const EP1_FRAMES = 4500; // 150 s @30fps implemented; target episode 5 menit
+const EP1_WARP: [number, number][] = [
+  [0, 0], [120, 45], [720, 85], [1020, 160], [1200, 200], [1740, 300],
+  [2040, 375], [2340, 398], [2610, 406], [3150, 470], [3450, 545], [3900, 650],
+  [4350, 765], [4500, 900],
+];
+export const ep1JourneyFrame = (f: number): number => {
+  let i = 0;
+  while (i < EP1_WARP.length - 2 && f > EP1_WARP[i + 1][0]) i++;
+  const [f0, j0] = EP1_WARP[i], [f1, j1] = EP1_WARP[i + 1];
+  return j0 + (j1 - j0) * clamp01((f - f0) / Math.max(1, f1 - f0));
+};
+
+/** Bare connected world for Episode 1 (no place labels; episode1.tsx adds audio,
+ *  subtitles, series identity and end card). */
+export const ArkaEpisode1World: React.FC = () => {
+  const f = useCurrentFrame();
+  const kit = useKit();
+  const preview = previewToggles();
+  if (!kit) return null;
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#0b0e14" }}>
+      <ThreeCanvas width={1080} height={1920} {...(preview.enabled ? { dpr: preview.dpr } : {})}
+        shadows={preview.enabled ? preview.shadows : "soft"}
+        gl={{ antialias: preview.enabled ? preview.antialias : false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
+        camera={{ fov: 42, near: 0.2, far: 1400 }}>
+        <Inner kit={kit} preview={preview} journeyFrame={ep1JourneyFrame(f)} />
+      </ThreeCanvas>
     </AbsoluteFill>
   );
 };
