@@ -3,8 +3,8 @@ import {Composition} from 'remotion';
 import {BridgeShort} from './videos/animated-shorts-test/Bridge';
 import {ArkaStage7} from './videos/animated-shorts-test/stage7';
 import {ArkaStage8} from './videos/animated-shorts-test/stage8';
-import {ArkaEpisode1Backgrounds, BG_FRAMES} from './videos/animated-shorts-test/backgrounds';
-import {ArkaEpisode1, EP1_FRAMES} from './videos/animated-shorts-test/episode1';
+import {ArkaEpisode1Backgrounds, BG_FRAMES, EP1_FRAMES} from './videos/animated-shorts-test/backgrounds';
+import {ArkaEpisode1} from './videos/animated-shorts-test/episode1';
 
 export const Root: React.FC = () => (
   <>
