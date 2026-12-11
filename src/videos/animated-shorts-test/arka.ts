@@ -80,28 +80,25 @@ export const drawArka = (p: Pen, pose: ArkaPose, phase: number, blink: number, b
   if (pose === "catch") beam(p, beamTilt);
 };
 
-/** red "BOHONG" stamp only Arka can see. Canvas 640x300 design space, pop handled by card scale. */
+/** red "BOHONG" sign only Arka can see: a simple box, per Aldy's 2026-12-11 rule
+ *  (the only thing allowed to appear suddenly; everything else must enter visibly).
+ *  Canvas 640x300 design space, pop handled by card scale. */
 export const drawBohong = (p: Pen) => {
   const g = p.g;
   g.save();
   g.translate(320, 150);
-  g.rotate(-0.09);
-  // jagged red burst behind the word
-  const pts: [number, number][] = [];
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2, r = i % 2 ? 0.82 : 1;
-    pts.push([Math.cos(a) * 300 * r, Math.sin(a) * 128 * r]);
-  }
-  p.poly(pts, "#d92323", 10);
-  const inner = pts.map(([x, y]) => [x * 0.88, y * 0.82] as [number, number]);
-  p.poly(inner, "#e83a2e", 0);
+  // simple red box, no jagged burst
+  g.fillStyle = "#d92323";
+  g.strokeStyle = "#8f0f0f";
+  g.lineWidth = 10;
+  g.beginPath();
+  g.rect(-290, -105, 580, 210);
+  g.fill();
+  g.stroke();
   g.fillStyle = "#ffffff";
   g.font = "900 118px Arial, Helvetica, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.lineWidth = 14;
-  g.strokeStyle = "#8f0f0f";
-  g.strokeText("BOHONG", 0, 6);
   g.fillText("BOHONG", 0, 6);
   g.restore();
 };
