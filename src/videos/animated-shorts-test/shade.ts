@@ -48,12 +48,16 @@ const TWO_TONE = /* glsl */ `
     // broad brush blotches + fine grain break up flat albedo and texture tiling without new image assets
     vec3 wn = normalize( vWN3 );
     vec2 pc = abs( wn.y ) > 0.55 ? vWP3.xz : ( abs( wn.x ) > abs( wn.z ) ? vWP3.zy : vWP3.xy );
-    float blotch = noise3( pc * 0.55 ) * 0.62 + noise3( pc * 2.1 + 7.3 ) * 0.38;   // 0..1 painted patches
-    float grain = hash3( floor( pc * 22.0 ) );
+    // fade fine detail by pixel footprint: unfiltered hash grain aliases into floor
+    // flicker at grazing angles / half-scale renders (Aldy: lantai kedip-kedip)
+    float fw = max( fwidth( pc.x ), fwidth( pc.y ) );
+    float fineK = 1.0 - smoothstep( 0.015, 0.07, fw );
+    float blotch = noise3( pc * 0.55 ) * ( 1.0 - 0.38 * fineK ) + noise3( pc * 2.1 + 7.3 ) * 0.38 * fineK;
+    float grain = mix( 0.5, hash3( floor( pc * 22.0 ) ), fineK );
     alb *= 0.92 + 0.16 * blotch;
     alb *= mix( vec3( 1.03, 1.0, 0.94 ), vec3( 0.96, 0.99, 1.05 ), blotch );        // warm/cool brush shift
     alb *= 0.965 + 0.07 * grain;
-    if ( grain > 0.93 ) alb *= 0.9;                                                  // sparse dark speckle
+    if ( grain > 0.93 ) alb *= mix( 1.0, 0.9, fineK );                               // sparse dark speckle
     // damp moss band at the waterline on near-vertical stone (embankment walls, tower plinths)
     float vertK = 1.0 - abs( wn.y );
     float moss = vertK * ( 1.0 - smoothstep( 0.4, 1.9, vWP3.y ) ) * smoothstep( 0.35, 0.75, noise3( vWP3.xz * 0.8 + vWP3.y ) );
@@ -106,7 +110,7 @@ export function twoTone<T extends THREE.MeshLambertMaterial | THREE.MeshPhongMat
       .replace("#include <lights_fragment_begin>", "float sunVis = 1.0;\n" + LFB)
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n" + TWO_TONE);
   };
-  m.customProgramCacheKey = () => "twoTone7stage3_" + liftK.toFixed(3);
+  m.customProgramCacheKey = () => "twoTone8stage3aa_" + liftK.toFixed(3);
   return m;
 }
 

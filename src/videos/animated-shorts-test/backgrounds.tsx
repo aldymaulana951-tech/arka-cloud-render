@@ -135,8 +135,9 @@ const bulb = (grp: THREE.Group, x: number, y: number, z: number, r: number, col 
 // ---------- place builders (ground y=0, Arka lane z=0, camera at +z) ----------
 const buildPasar = (kit: Kit): THREE.Group => {
   const grp = new THREE.Group(), b = new Batch();
-  ground(b, M.cobble(), -26, 26, -30, 16);
-  ground(b, M.grass(), -60, 60, -60, -30, -0.02, 6);
+  // clipped to pasar territory (world x<13): overlapping coplanar place grounds z-fought (Aldy: lantai kedip-kedip)
+  ground(b, M.cobble(), -26, 13, -30, 16);
+  ground(b, M.grass(), -60, 60, -60, -30, -0.06, 6);
   // shop-house row behind the market (facades face +z toward camera)
   house(b, -11.5, -16, 0, 9, 7, 8.4, 0, 0); house(b, -3.2, -16.5, 0, 7.5, 7, 10, 4, 0);
   house(b, 3.6, -16, 0, 7, 7, 8.4, 1, 0); house(b, 10.6, -16.5, 0, 8, 7, 11, 6, 0);
@@ -167,8 +168,8 @@ const buildPasar = (kit: Kit): THREE.Group => {
 
 const buildProyek = (kit: Kit): THREE.Group => {
   const grp = new THREE.Group(), b = new Batch();
-  ground(b, M.dirt(), -30, 30, -34, 16, 0, 5);
-  ground(b, M.concrete(), -9, 9, -12, 8, 0.02, 4); // slab Arka stands on
+  ground(b, M.dirt(), -13, 12, -34, 16, 0, 5); // world x 13..38, no overlap with pasar/gang grounds
+  ground(b, M.concrete(), -9, 9, -12, 8, 0.055, 4); // slab Arka stands on, clear of dirt+road below
   // warehouse behind, big sliding door half open (dark mouth = where things come from)
   const wh = lam("ep1_wh", () => ({ map: facadeHD("ep1_whF", 16, 9, { wall: "#cbb693", shutter: "#5a6a7a", brick: true }) }));
   box(b, wh, -13, 3, 0, 8.6, -19, -12.5, 0);
@@ -217,7 +218,7 @@ const buildProyek = (kit: Kit): THREE.Group => {
 
 const buildGang = (kit: Kit): THREE.Group => {
   const grp = new THREE.Group(), b = new Batch();
-  ground(b, M.cobbleDark(), -16, 16, -34, 16, 0, 3.5);
+  ground(b, M.cobbleDark(), -12, 15, -34, 16, 0, 3.5); // world x 38..65
   // alley walls converging: tall brick blocks left/right, far end wall with lit doorway
   box(b, M.brickDark(), -14, -5.4, 0, 13, -26, -1.5, 3); // lane opening: Arka enters here
   box(b, M.brickDark(), 5.4, 14, 0, 14.5, -26, -1.5, 3); // lane opening: exit toward the stairs
@@ -250,7 +251,7 @@ const buildGang = (kit: Kit): THREE.Group => {
   const pud = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.45, 0.72), transparent: true, opacity: 0.75, fog: false });
   for (const [x, z, s] of [[-1.4, 2.8, 1.6], [1.8, -3.4, 1.2], [0.2, -8, 2]] as const) {
     const p = new THREE.Mesh(new THREE.CircleGeometry(s, 22).rotateX(-Math.PI / 2), pud);
-    p.position.set(x, 0.03, z); p.scale.set(1, 1, 0.55); p.layers.set(NOINK); grp.add(p);
+    p.position.set(x, 0.06, z); p.scale.set(1, 1, 0.55); p.layers.set(NOINK); grp.add(p);
   }
   strut(b, M.dark(), V(-5.4, 10.5, 3), V(5.4, 11.5, -6), 0.025);
   strut(b, M.dark(), V(-5.4, 11.8, -2), V(5.4, 10.8, -12), 0.025);
@@ -316,7 +317,7 @@ const buildAtap = (kit: Kit): THREE.Group => {
   patchShape.moveTo(5.5, 0); patchShape.lineTo(15, 0); patchShape.lineTo(15, 14);
   patchShape.lineTo(2, 14); patchShape.closePath(); // shape y maps to -z after rotation
   const patch = new THREE.Mesh(new THREE.ShapeGeometry(patchShape), shadowMat);
-  patch.rotation.x = -Math.PI / 2; patch.position.y = 0.025;
+  patch.rotation.x = -Math.PI / 2; patch.position.y = 0.06;
   patch.layers.set(NOINK); patch.renderOrder = 1; grp.add(patch);
   // gradient alpha so the shadow backdrop has no hard rectangle edge against the sky
   const grad = document.createElement("canvas"); grad.width = 256; grad.height = 64;
@@ -341,10 +342,10 @@ const buildAtap = (kit: Kit): THREE.Group => {
  *  background houses, the building under the roof and the external staircase Arka climbs. */
 const buildConnectors = (kit: Kit): THREE.Group => {
   const grp = new THREE.Group(), b = new Batch();
-  ground(b, M.concrete(), -14, 68, -3.6, 5.2, 0.015, 4); // continuous road pasar->proyek->gang->stairs
-  for (let x = -10; x < 66; x += 4) box(b, M.white(), x, x + 1.8, 0.03, 0.045, 0.75, 0.95, 0); // lane dashes
-  ground(b, M.cobble(), 8, 20, -14, -3.6, 0.01, 4);
-  ground(b, M.dirt(), 34, 46, -14, -3.6, 0.01, 4);
+  ground(b, M.concrete(), -14, 68, -3.6, 5.2, 0.03, 4); // continuous road, clear above place grounds
+  for (let x = -10; x < 66; x += 4) box(b, M.white(), x, x + 1.8, 0.045, 0.065, 0.75, 0.95, 0); // lane dashes
+  ground(b, M.cobble(), 8, 13, -14, -3.6, 0.02, 4);
+  ground(b, M.dirt(), 34, 38, -14, -3.6, 0.02, 4);
   // background houses stitching the skyline between places
   house(b, 13.5, -17, 0, 8, 7, 9, 3, 0); house(b, 40, -17.5, 0, 8.5, 7, 10, 5, 0);
   house(b, 63, -19, 0.3, 9, 8, 12, 1, 0);
@@ -362,7 +363,7 @@ const buildConnectors = (kit: Kit): THREE.Group => {
   for (const x of [-6, 6, 19, 32, 44, 56]) { propAt(grp, kit, "lantern", x, 0, -4.4, 3.8); bulb(grp, x, 3.6, -4.4, 0.15); }
   // building under the roof (roof slab local x65..95 at y=6) with lit windows
   const facade = lam("ep1_roofBld", () => ({ map: facadeHD("ep1_roofBldF", 18, 7, { wall: "#b7a58c", shutter: "#54626e", brick: true }) }));
-  box(b, facade, 65, 93, 0, ROOF_Y, -15, 5, 0);
+  box(b, facade, 65, 93, 0, ROOF_Y - 0.06, -15, 5, 0); // top below roof slab: coplanar tops z-fought
   box(b, M.dark(), 70.2, 71.6, 0, 2.9, 5, 5.12, 0); // street door of the building
   bulb(grp, 70.9, 3.3, 5.3, 0.15);
   // external staircase gang->atap: 16 steps x59.5..67.5 rising 0->6 at z 1.8..4.6, railing outside
@@ -370,7 +371,7 @@ const buildConnectors = (kit: Kit): THREE.Group => {
     const x0 = 59.5 + i * 0.5, y1 = (i + 1) * (ROOF_Y / 16);
     box(b, M.concrete(), x0, x0 + 0.52, 0, y1, 1.8, 4.6, 1);
   }
-  box(b, M.concrete(), 67.5, 70, ROOF_Y - 0.35, ROOF_Y, 1.8, 4.6, 1); // landing onto the roof
+  box(b, M.concrete(), 67.5, 70, ROOF_Y - 0.35, ROOF_Y - 0.03, 1.8, 4.6, 1); // landing, top below roof slab
   strut(b, M.steelDark(), V(59.4, 1.05, 4.55), V(67.6, ROOF_Y + 1.05, 4.55), 0.055); // handrail
   for (let i = 0; i <= 4; i++) {
     const x = 59.6 + i * 2, y = (x - 59.5) / 8 * ROOF_Y;
@@ -481,8 +482,8 @@ const beatAt = (f: number): Beat => {
   let beam = NO_BEAM;
   if (f >= 150 && f < 200) { const u = seg(f, 150, 200); beam = { v: 1, x: 26.2, y: f < 165 ? 10.1 : mixN(10.1, 4.45, ((f - 165) / 35) ** 2), tilt: 0.06 * (1 - u) }; }
   else if (f >= 200 && f < 225) beam = { v: 1, x: 26.2, y: y + 3.1, tilt: 0.04 * Math.sin((f - 200) / 4) * Math.exp(-(f - 200) / 22) };
-  else if (f >= 225 && f < 285) { const u = smoother(seg(f, 225, 285)); beam = { v: 1, x: mixN(26.2, 25.1, u), y: mixN(3.1, 0.25, u), tilt: 0.02 * u }; }
-  else if (f >= 285) beam = { v: 1, x: 25.1, y: 0.25, tilt: 0.02 }; // sole on slab, stays behind visibly
+  else if (f >= 225 && f < 285) { const u = smoother(seg(f, 225, 285)); beam = { v: 1, x: mixN(26.2, 25.1, u), y: mixN(3.1, 0.305, u), tilt: 0.02 * u }; }
+  else if (f >= 285) beam = { v: 1, x: 25.1, y: 0.305, tilt: 0.02 }; // sole on slab (slab top y=0.055), stays behind visibly
   // other person: shopper crosses pasar and exits left; liar walks in from gang exit, then leaves
   let other: Beat["other"] = { v: false, x: 0, z: -6.2, phase: 0, variant: 1, walking: true };
   if (f < 175) { const u = seg(f, 10, 170); const x = mixN(9.5, -11, u);
@@ -703,6 +704,107 @@ const poseMecha = (m: MechaRig, step: number, moving: boolean, glow: number, sha
   m.coreMat.color.setRGB(2.4 * k, 0.35 * k, 0.3 * k);
 };
 
+
+// ---------- crowd (Aldy: "orang-orangnya kurang ramai") ----------
+// Living 3D townsfolk/workers on visible entry/exit routes: market lanes both ways,
+// browsers at stalls, road walkers, helmeted project workers who react to the beam,
+// and only a couple of distant figures in the night alley (gang stays quiet/mysterious).
+// Nobody pops in/out: walkers loop between off-screen ends, feet phase-locked to travel
+// distance (contact, no skating), lanes stay behind Arka's lane so action/subtitle clear.
+type CrowdMember = { rig: HumanRig; blob: THREE.Mesh; kind: "lane" | "stand" | "reactL" | "reactR" | "door";
+  min: number; max: number; start: number; dir: number; speed: number; z: number; yaw: number; scale: number; seed: number };
+const CROWD_LOOKS = [
+  { top: "#c2453a", topDark: "#9c352c", pants: "#3a3f52", shoes: "#f4f1ea", skin: "#f0bd8f", hair: "#23202a" },
+  { top: "#3a7ab6", topDark: "#2c5f8c", pants: "#4a4238", shoes: "#3a2e26", skin: "#e8b088", hair: "#17141c" },
+  { top: "#e8a13a", topDark: "#c47f24", pants: "#2e4a5a", shoes: "#f4f1ea", skin: "#c98a5e", hair: "#2a201a" },
+  { top: "#7a4a8c", topDark: "#5f386e", pants: "#33384a", shoes: "#2c2622", skin: "#f5c9a0", hair: "#3a2a1e" },
+  { top: "#4c9a37", topDark: "#3a7a2b", pants: "#5a4a38", shoes: "#f4f1ea", skin: "#e8b088", hair: "#23202a" },
+  { top: "#d96a8c", topDark: "#b44e6e", pants: "#3a4a6e", shoes: "#ffffff", skin: "#f0bd8f", hair: "#17141c" },
+  { top: "#e8e2d2", topDark: "#c9c0aa", pants: "#6e3a3a", shoes: "#4a3a30", skin: "#c98a5e", hair: "#2a201a" },
+  { top: "#2a8c8c", topDark: "#1f6e6e", pants: "#2e3a52", shoes: "#f4f1ea", skin: "#f5c9a0", hair: "#3a2a1e" },
+];
+const WORKER_LOOKS = [
+  { top: "#e07b2a", topDark: "#b95f1c", pants: "#3a4252", shoes: "#33302c", skin: "#e8b088", hair: "#23202a" },
+  { top: "#f2c13a", topDark: "#d9a424", pants: "#2e3a52", shoes: "#33302c", skin: "#c98a5e", hair: "#17141c" },
+  { top: "#e07b2a", topDark: "#b95f1c", pants: "#4a4238", shoes: "#33302c", skin: "#f0bd8f", hair: "#2a201a" },
+];
+const buildCrowd = () => {
+  const group = new THREE.Group();
+  const blobGeo = new THREE.CircleGeometry(0.62, 20).rotateX(-Math.PI / 2);
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x1c2036, transparent: true, opacity: 0.2, depthWrite: false, fog: false });
+  const members: CrowdMember[] = [];
+  let n = 0;
+  const add = (kind: CrowdMember["kind"], look: typeof CROWD_LOOKS[number],
+    o: Partial<CrowdMember> & { helmet?: string; bag?: string }) => {
+    const rig = buildHuman(look);
+    rig.group.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.receiveShadow = false; });
+    if (o.helmet) { // safety helmet: flattened dome + brim on the head
+      part(rig.head, ballGeo(0.45), solid("helm" + o.helmet, o.helmet), 0, 0.42, -0.02, 1, 0.62, 1);
+      part(rig.head, new THREE.CylinderGeometry(0.5, 0.52, 0.06, 18), solid("helm" + o.helmet, o.helmet), 0, 0.4, -0.02);
+    }
+    if (o.bag) part(rig.armR.joint, new THREE.BoxGeometry(0.3, 0.42, 0.16), solid("bag" + o.bag, o.bag), 0.05, -0.82, 0.05);
+    const blob = new THREE.Mesh(blobGeo, blobMat);
+    blob.renderOrder = 1; blob.layers.set(NOINK); blob.scale.set(1.25, 1, 0.65);
+    group.add(rig.group, blob);
+    members.push({ rig, blob, kind, min: -13, max: 13, start: 0, dir: 1, speed: 0.9, z: -5, yaw: 0,
+      scale: 0.85, seed: n * 37.7, ...o });
+    n++;
+  };
+  // pasar: six walkers in lanes behind Arka, both directions, varied speed/look/bags
+  const lanes: [number, number, number, number][] = [ // z, dir, speed, start
+    [-3.1, 1, 1.05, -8], [-4.3, -1, 0.9, 6], [-5.7, 1, 0.8, -3],
+    [-6.9, -1, 1.15, 10], [-8.7, 1, 0.7, 0], [-2.4, -1, 1.2, 3],
+  ];
+  lanes.forEach(([z, dir, speed, start], i) =>
+    add("lane", CROWD_LOOKS[i % CROWD_LOOKS.length], { z, dir, speed, start, scale: 0.82 + (i % 3) * 0.045,
+      bag: i % 2 ? ["#c2453a", "#3a7ab6", "#e8a13a"][i % 3] : undefined }));
+  // pasar: browsers at stalls + vendor behind the red stall (idle sway, facing goods)
+  add("stand", CROWD_LOOKS[5], { start: -4.1, z: -3.1, yaw: -0.65, scale: 0.84, bag: "#7a4a8c" });
+  add("stand", CROWD_LOOKS[2], { start: 4.7, z: -3.7, yaw: 0.6, scale: 0.88 });
+  add("stand", CROWD_LOOKS[0], { start: -5.5, z: -5.9, yaw: 0.35, scale: 0.86 });
+  // jalan penghubung pasar->proyek: two walkers on the back lane (wrap ends off-screen)
+  add("lane", CROWD_LOOKS[3], { min: -12, max: 37, start: 14, dir: 1, speed: 1.0, z: -5.4, scale: 0.85, bag: "#4c9a37" });
+  add("lane", CROWD_LOOKS[6], { min: -12, max: 37, start: 30, dir: -1, speed: 0.9, z: -6.3, scale: 0.83 });
+  // proyek: helmeted workers — two on routes, two reacting at the slab, one at the warehouse door
+  add("lane", WORKER_LOOKS[0], { min: 16, max: 36, start: 20, dir: 1, speed: 0.85, z: -9.8, scale: 0.87, helmet: "#f2c13a" });
+  add("lane", WORKER_LOOKS[1], { min: 16, max: 36, start: 33, dir: -1, speed: 0.75, z: -10.9, scale: 0.85, helmet: "#e07b2a" });
+  add("reactL", WORKER_LOOKS[2], { start: 22.7, z: -2.7, scale: 0.88, helmet: "#f2c13a" });
+  add("reactR", WORKER_LOOKS[0], { start: 30.3, z: -3.3, scale: 0.86, helmet: "#e8e2d2" });
+  add("door", WORKER_LOOKS[1], { start: 25.4, z: -9.5, scale: 0.85, helmet: "#f2c13a" });
+  // gang malam: only two distant slow figures — tetap sepi dan misterius
+  add("lane", CROWD_LOOKS[3], { min: 40, max: 60, start: 46, dir: 1, speed: 0.5, z: -18.5, scale: 0.84 });
+  add("lane", CROWD_LOOKS[1], { min: 40, max: 60, start: 55, dir: -1, speed: 0.45, z: -20.5, scale: 0.82 });
+  return { group, members };
+};
+const updateCrowd = (crowd: ReturnType<typeof buildCrowd>, f: number, jf: number) => {
+  for (const m of crowd.members) {
+    let x = m.start, z = m.z, yaw = m.yaw, pose: ArkaPose | "walk" = "stand", phase = 0;
+    if (m.kind === "lane") {
+      const span = m.max - m.min, travelled = m.speed * (f / 30);
+      x = m.min + (((m.start - m.min + m.dir * travelled) % span) + span) % span;
+      pose = "walk"; phase = travelled / 2.4 + m.seed;
+      yaw = m.dir > 0 ? 1.25 : -1.25;
+    } else if (m.kind === "stand") {
+      yaw = m.yaw + Math.sin(f / 55 + m.seed) * 0.14; // browsing sway
+    } else if (m.kind === "door") { // walks out of the warehouse door and back in, visibly
+      const u = Math.abs(((f / (30 * 13) + m.seed) % 2) - 1); // triangle 0..1
+      z = -11.6 + u * 4.4; pose = "walk"; phase = (f / 30) * 0.62 / 2.4 + m.seed;
+      yaw = ((f / (30 * 13) + m.seed) % 2) < 1 ? 2.9 : 0.15;
+    } else { // slab workers react to the falling beam, then edge closer to inspect
+      const side = m.kind === "reactL" ? -1 : 1;
+      const back = smoother(seg(jf, 163, 195)), inspect = smoother(seg(jf, 300, 345));
+      x = m.start + side * back * 1.1 - side * inspect * 1.7;
+      pose = jf < 163 ? "stand" : jf < 300 ? "alert" : "watch";
+      yaw = side < 0 ? 1.05 : -1.05; // face Arka / the beam
+    }
+    poseHuman(m.rig, pose, phase, f + m.seed * 10, 0);
+    m.rig.group.position.set(x, -0.03, z);
+    m.rig.group.rotation.y = yaw;
+    m.rig.group.scale.setScalar(m.scale);
+    m.blob.position.set(x, 0.085, z + 0.05);
+  }
+};
+
 /** blended light between place presets as Arka crosses the connectors (no hard cuts) */
 const lightAt = (x: number) => {
   let i = 0;
@@ -778,7 +880,8 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
     const beam3d = buildBeam3D();
     const mecha3d = buildMecha3D();
     root.add(arka3d.group, other3d.group, beam3d, mecha3d.group);
-    return { root, places, sky, skyMat, sun, hemi, clouds, dayMaps, goldMaps, arka3d, other3d, beam3d, mecha3d,
+    const crowd = buildCrowd(); root.add(crowd.group);
+    return { root, places, sky, skyMat, sun, hemi, clouds, dayMaps, goldMaps, arka3d, other3d, beam3d, mecha3d, crowd,
       pool: new Pool(), bohong: new FxCard(root), blob: new FxCard(root),
       otherBlob: new FxCard(root), beamBlob: new FxCard(root), mechaBlob: new FxCard(root) };
   }, [kit, preview.enabled, preview.shadowMapSize]);
@@ -822,7 +925,7 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   const roofBlend = smoother(seg(jf, 635, 695));
   const look = V(mixN(a.x + 1.0, 81.7, roofBlend), a.groundY + 2.65, -5);
   cam.position.set(mixN(a.x + 0.6 + orbit, 81.3 + orbit * 0.15, roofBlend), a.groundY + 3.9, 16.8);
-  cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 42; cam.near = 0.2; cam.far = 1400;
+  cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 42; cam.near = 1.2; cam.far = 750; // tight near/far: floor depth precision (anti z-fight)
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   rig.sky.position.copy(cam.position);
   L.sky.forEach((h, i) => untone(h, rig.skyMat.uniforms["c" + i].value));
@@ -830,9 +933,16 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   scene.fog = new THREE.Fog(untone(L.fog, new THREE.Color()), L.fogNear, L.fogFar);
   scene.background = null;
   rig.sun.color.set(P.sunCol); rig.sun.intensity = P.sunI;
-  rig.sun.position.copy(look).addScaledVector(L.sunDir, 90); rig.sun.target.position.copy(look);
+  // snap the shadow frustum centre to whole shadow texels (in light space) so the
+  // shadow map does not swim across the floor as the camera/look target glides
+  const texel = 56 / (preview.enabled ? preview.shadowMapSize : 4096);
+  const lu = V(0, 1, 0).cross(L.sunDir).normalize(), lv = L.sunDir.clone().cross(lu).normalize();
+  const snapped = look.clone()
+    .addScaledVector(lu, Math.round(look.dot(lu) / texel) * texel - look.dot(lu))
+    .addScaledVector(lv, Math.round(look.dot(lv) / texel) * texel - look.dot(lv));
+  rig.sun.position.copy(snapped).addScaledVector(L.sunDir, 90); rig.sun.target.position.copy(snapped);
   const sc = rig.sun.shadow.camera;
-  sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 20; sc.far = 240; sc.updateProjectionMatrix();
+  sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 50; sc.far = 135; sc.updateProjectionMatrix();
   rig.sun.shadow.bias = P.bias; rig.sun.shadow.normalBias = P.normalBias * 2;
   rig.hemi.color.set(P.sky); rig.hemi.groundColor.set(P.ground); rig.hemi.intensity = P.hemiI;
   rig.clouds.forEach((m, i) => {
@@ -854,7 +964,7 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   rig.arka3d.group.scale.set(0.88 * a.stretch, 0.88 * a.squash, 0.88);
   rig.blob.r = rig.pool.req("blob|contact|arka", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
   rig.blob.mesh.visible = true;
-  rig.blob.mesh.position.set(a.x, a.groundY + 0.025, a.z + 0.05);
+  rig.blob.mesh.position.set(a.x, a.groundY + 0.085, a.z + 0.05);
   rig.blob.mesh.rotation.set(-Math.PI / 2, 0, 0);
   const air = Math.max(0, a.y - a.groundY);
   const bs = (a.pose === "run" ? 2.0 : 1.3) * Math.max(0.45, 1 - air * 0.35);
@@ -868,16 +978,17 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   }
   rig.otherBlob.r = rig.pool.req("blob|contact|other", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
   rig.otherBlob.mesh.visible = a.other.v;
-  rig.otherBlob.mesh.position.set(a.other.x, 0.025, a.other.z + 0.05);
+  rig.otherBlob.mesh.position.set(a.other.x, 0.085, a.other.z + 0.05);
   rig.otherBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
   rig.otherBlob.mesh.scale.set(1.4, 0.75, 1);
+  updateCrowd(rig.crowd, f, jf);
   // 3D beam: falls from crane hook, caught in both hands, lowered sole-first onto the slab
   rig.beam3d.visible = a.beam.v > 0.02;
   rig.beam3d.position.set(a.beam.x, a.beam.y, 0.12);
   rig.beam3d.rotation.set(0, 0.08, a.beam.tilt);
   rig.beamBlob.r = rig.pool.req("blob|contact|beam", 128, 128, 1, (p) => fxContact(p, "#2e3248"));
   rig.beamBlob.mesh.visible = a.beam.v > 0.02 && a.beam.y < 1.6;
-  rig.beamBlob.mesh.position.set(a.beam.x, 0.04, -0.3);
+  rig.beamBlob.mesh.position.set(a.beam.x, 0.09, -0.3);
   rig.beamBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
   rig.beamBlob.mesh.scale.set(3.3, 0.85, 1);
   // BOHONG label: the ONLY sudden appearance, hugging the liar's head (head top ~2.62 m)
@@ -901,7 +1012,7 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
     rig.mecha3d.group.rotation.y = mixN(-0.62, -0.38, a.mecha); // turns toward Arka as it emerges
     rig.mechaBlob.r = rig.pool.req("blob|contact|mecha", 128, 128, 1, (p) => fxContact(p, "#23263c"));
     rig.mechaBlob.mesh.visible = true;
-    rig.mechaBlob.mesh.position.set(a.mechaX, ROOF_Y + 0.03, a.mechaZ + 0.15);
+    rig.mechaBlob.mesh.position.set(a.mechaX, ROOF_Y + 0.09, a.mechaZ + 0.15);
     rig.mechaBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
     rig.mechaBlob.mesh.scale.set(3.6, 1.5, 1);
   } else rig.mechaBlob.mesh.visible = false;
@@ -938,7 +1049,7 @@ export const ArkaEpisode1Backgrounds: React.FC = () => {
       <ThreeCanvas width={1080} height={1920} {...(preview.enabled ? { dpr: preview.dpr } : {})}
         shadows={preview.enabled ? preview.shadows : "soft"}
         gl={{ antialias: preview.enabled ? preview.antialias : false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
-        camera={{ fov: 42, near: 0.2, far: 1400 }}>
+        camera={{ fov: 42, near: 1.2, far: 750 }}>
         <Inner kit={kit} preview={preview} />
       </ThreeCanvas>
       <div style={{ position: "absolute", top: 104, left: 0, right: 0, textAlign: "center",
@@ -982,7 +1093,7 @@ export const ArkaEpisode1World: React.FC = () => {
       <ThreeCanvas width={1080} height={1920} {...(preview.enabled ? { dpr: preview.dpr } : {})}
         shadows={preview.enabled ? preview.shadows : "soft"}
         gl={{ antialias: preview.enabled ? preview.antialias : false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
-        camera={{ fov: 42, near: 0.2, far: 1400 }}>
+        camera={{ fov: 42, near: 1.2, far: 750 }}>
         <Inner kit={kit} preview={preview} journeyFrame={ep1JourneyFrame(f)} />
       </ThreeCanvas>
     </AbsoluteFill>
