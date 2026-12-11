@@ -10,7 +10,7 @@
 //   1 Pasar Kota    (day)    pembuka: Arka masuk pasar, warga melintas di latar
 //   2 Area Proyek   (golden) aksi balok: balok terlihat jatuh dari kait crane, ditangkap, diturunkan
 //   3 Gang Malam    (night)  deteksi bohong: orang masuk dari kanan, label BOHONG pop di atasnya
-//   4 Atap Gedung   (golden) cliffhanger: mecha keluar dari balik tangki air, mata sensor menyala
+//   4 Atap Gedung   (golden) cliffhanger: mecha keluar dari celah gelap di antara gedung, mata sensor menyala dulu
 // Props: {"episode1":{"backgrounds":true},"character":{"stage4":true},"motion":{"stage5":true},
 //         "atmosphere":{"stage6":true}}  (props override defaultProps, keep them complete)
 // Fast preview adds {"post":{"enabled":false},"preview":{"enabled":true}}.
@@ -145,15 +145,15 @@ const buildPasar = (kit: Kit): THREE.Group => {
   // market stalls left/right, angled into the plaza; foreground stall edge for depth
   propAt(grp, kit, "stall-red", -5.4, 0, -4.8, 3.6, 0.5);
   propAt(grp, kit, "stall-green", 5.6, 0, -5.2, 3.6, -0.5);
-  propAt(grp, kit, "stall-red", 7.4, 0, -1.2, 3.3, -0.9);
-  propAt(grp, kit, "stall-green", -7.6, 0, -0.8, 3.3, 0.9);
+  propAt(grp, kit, "stall-red", 8.4, 0, -2.9, 3.3, -0.9);
+  propAt(grp, kit, "stall-green", -8.6, 0, -2.6, 3.3, 0.9);
   propAt(grp, kit, "cart", 4.6, 0, -3.4, 1.7, -0.6);
   propAt(grp, kit, "lantern", -4.4, 0, -7.5, 3.6); propAt(grp, kit, "lantern", 4.4, 0, -7.5, 3.6);
   propAt(grp, kit, "tree_oak", -10.5, 0, -9, 7); propAt(grp, kit, "tree_fat", 11, 0, -9.5, 6.4);
   propAt(grp, kit, "banner-red", -3.4, 0, -9.8, 4.6); propAt(grp, kit, "banner-green", 3.4, 0, -9.8, 4.6);
   crates(b, -5.2, -3.6, 4, 31, ["#e2483a", "#f2a03a", "#7ab648"]);
   crates(b, 5.6, -4.2, 4, 47, ["#f2d13a", "#e2483a", "#b565c8"]);
-  crates(b, -7.6, 1.8, 3, 53, ["#7ab648", "#f2a03a"]);
+  crates(b, -9.2, 3.6, 3, 53, ["#7ab648", "#f2a03a"]);
   bunting(b, V(-8.5, 5.6, -7), V(8.5, 5.6, -7), 0.9, ["#d2453a", "#f2c13a", "#3a7ab6", "#4c9a37"]);
   bunting(b, V(-9.5, 6.2, -11), V(9.5, 6.2, -11), 1.1, ["#3a7ab6", "#f2c13a", "#d2453a"]);
   // striped awnings over stall fronts
@@ -210,7 +210,7 @@ const buildProyek = (kit: Kit): THREE.Group => {
   b.add(new THREE.ConeGeometry(2.3, 1.5, 18).translate(0, 0.75, 0), M.sand(), new THREE.Matrix4().makeTranslation(-9.5, 0, -6.5));
   for (const fx of [-9.5, 7.2]) box(b, M.steel(), fx, fx + 3.4, 0, 1.25, 6.4, 6.52, 1); // site fence, sides only
   crates(b, 8.8, -0.5, 4, 71);
-  propAt(grp, kit, "cart", -5.4, 0, 0.8, 1.6, 0.7);
+  propAt(grp, kit, "cart", -6.4, 0, -1.9, 1.6, 0.7);
   propAt(grp, kit, "tree_cone", 13.5, 0, -13, 8); propAt(grp, kit, "tree_default", -16, 0, -11, 7.5);
   b.build(grp);
   return grp;
@@ -220,8 +220,8 @@ const buildGang = (kit: Kit): THREE.Group => {
   const grp = new THREE.Group(), b = new Batch();
   ground(b, M.cobbleDark(), -12, 15, -34, 16, 0, 3.5); // world x 38..65
   // alley walls converging: tall brick blocks left/right, far end wall with lit doorway
-  box(b, M.brickDark(), -14, -5.4, 0, 13, -26, -1.5, 3); // lane opening: Arka enters here
-  box(b, M.brickDark(), 5.4, 14, 0, 14.5, -26, -1.5, 3); // lane opening: exit toward the stairs
+  box(b, M.brickDark(), -14, -5.4, 0, 13, -26, -2.3, 3); // lane opening: Arka enters here, clear of the wall face
+  box(b, M.brickDark(), 5.4, 14, 0, 14.5, -26, -2.3, 3); // lane opening: exit toward the stairs
   box(b, M.brickDark(), -13, 13, 0, 12, -30, -25.5, 3);
   box(b, M.dark(), -1.1, 1.1, 0, 3.6, -25.45, -25.3, 0); // far doorway
   bulb(grp, 0, 4.1, -25.1, 0.16);
@@ -241,12 +241,12 @@ const buildGang = (kit: Kit): THREE.Group => {
     strut(b, M.dark(), V(0, y, z), V(5.4, y + 0.7, z), 0.02);
     for (const x of [-2.4, 0, 2.4]) { cyl(b, M.red(), x, y - 0.15 - Math.abs(x) * 0.06, z, 0.24, 0.34); bulb(grp, x, y - 0.32 - Math.abs(x) * 0.06, z, 0.13); }
   }
-  propAt(grp, kit, "lantern", -3.9, 0, 2.2, 3.8); propAt(grp, kit, "lantern", 3.9, 0, -1.5, 3.8);
-  bulb(grp, -3.9, 3.55, 2.2, 0.17); bulb(grp, 3.9, 3.55, -1.5, 0.17);
+  propAt(grp, kit, "lantern", -3.9, 0, 2.2, 3.8); propAt(grp, kit, "lantern", 4.55, 0, -5.2, 3.8);
+  bulb(grp, -3.9, 3.55, 2.2, 0.17); bulb(grp, 4.55, 3.55, -5.2, 0.17);
   // signs, crates, barrels, puddles, overhead wires, moon
   box(b, M.teal(), -5.35, -4.5, 3.4, 4.5, -6.4, -6.25, 0);
   box(b, M.red(), 4.55, 5.35, 3.9, 4.9, -8.4, -8.25, 0);
-  crates(b, -3.6, -5.2, 4, 83); crates(b, 3.7, 1.6, 3, 89);
+  crates(b, -3.6, -5.2, 4, 83); crates(b, 4.35, -4.1, 3, 89); // clear of the exit lane to the stairs
   for (const [x, z] of [[-3.8, -9.5], [3.9, -6]] as const) cyl(b, M.woodDark(), x, 0, z, 0.45, 1.1);
   const pud = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.45, 0.72), transparent: true, opacity: 0.75, fog: false });
   for (const [x, z, s] of [[-1.4, 2.8, 1.6], [1.8, -3.4, 1.2], [0.2, -8, 2]] as const) {
@@ -269,8 +269,9 @@ const buildAtap = (kit: Kit): THREE.Group => {
   box(b, M.concrete(), -15, 15, 0, 1.05, -16, -15.4, 2);
   box(b, M.concrete(), -15, -14.4, 0, 1.05, -16, 10, 2);
   box(b, M.concrete(), 14.4, 15, 0, 1.05, -16, 10, 2);
-  // water tank on legs, right side: the mecha slides out from behind it
-  const tx = 5.9, tz = -6.5;
+  // water tank on legs, far-left back corner (fix2: mecha now emerges from the dark gap
+  // between the two rooftop buildings on the right, not from behind the tank)
+  const tx = -12.6, tz = -12.8;
   for (const [dx, dz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]] as const)
     box(b, M.steelDark(), tx + dx - 0.11, tx + dx + 0.11, 0, 3.1, tz + dz - 0.11, tz + dz + 0.11, 0);
   strut(b, M.steelDark(), V(tx - 1.5, 0.2, tz + 1.5), V(tx + 1.5, 2.9, tz + 1.5), 0.05);
@@ -291,9 +292,32 @@ const buildAtap = (kit: Kit): THREE.Group => {
   cyl(b, M.steelDark(), -6.2, 0, -12.5, 0.07, 7.5); // antenna mast
   for (const y of [5.6, 6.5, 7.3]) strut(b, M.steelDark(), V(-7.1, y, -12.5), V(-5.3, y, -12.5), 0.035);
   bulb(grp, -6.2, 7.65, -12.5, 0.13, new THREE.Color(3.2, 0.5, 0.4)); // aircraft warning light
-  crates(b, -5.8, 1.8, 3, 97);
+  crates(b, -6.6, -3.6, 3, 97);
   propAt(grp, kit, "plant_bushLarge", -8.6, 0, 0.5, 1.5);
   propAt(grp, kit, "lantern", -3.6, 0, 3.4, 3.4); bulb(grp, -3.6, 3.2, 3.4, 0.15);
+  // two rooftop buildings flanking a DARK GAP (fix2, Aldy: "robotnya keluar dari
+  // bayangan gelap di antara gedung"): the mecha wakes inside this gap (local x2.8..6.4,
+  // z-14..-6.8) and steps forward-left out of it into the dusk light.
+  const towerL = lam("ep1_towerL", () => ({ map: facadeHD("ep1_towerLF", 8, 9, { wall: "#8a7a68", shutter: "#46525e", brick: true }) }));
+  const towerR = lam("ep1_towerR", () => ({ map: facadeHD("ep1_towerRF", 9, 11, { wall: "#7d6f63", shutter: "#3e4a56", brick: true }) }));
+  box(b, towerL, -0.6, 2.8, 0, 8.6, -14, -6.8, 2.5); // left building
+  box(b, M.steelDark(), -0.9, 3.1, 8.6, 9.0, -14.3, -6.5, 1.5); // its roof cap
+  box(b, towerR, 6.4, 10.0, 0, 10.4, -14, -6.8, 2.5); // right building (taller)
+  box(b, M.steelDark(), 6.1, 10.3, 10.4, 10.85, -14.3, -6.5, 1.5);
+  // near-black depth inside the gap so it reads as a shadowed slot, not sunset sky:
+  // solid dark back wall + dark inner side walls lining the slot
+  box(b, M.dark(), 2.8, 6.4, 0, 11, -14.2, -13.9, 0);
+  box(b, M.dark(), 2.8, 3.05, 0, 8.6, -14, -6.8, 0);
+  box(b, M.dark(), 6.15, 6.4, 0, 10.4, -14, -6.8, 0);
+  // a few lit windows on the two buildings (none inside the gap)
+  const towerWin = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.55), fog: false });
+  const towerWin2 = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 0.95, 1.5), fog: false });
+  for (const [wx, wy, wm] of [[0.4, 3.2, towerWin], [1.8, 5.6, towerWin2], [0.9, 7.4, towerWin],
+      [7.5, 4.1, towerWin], [8.9, 6.8, towerWin], [8.0, 8.9, towerWin2]] as const) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.15), wm);
+    w.position.set(wx, wy, -6.78); w.layers.set(NOINK); grp.add(w);
+  }
+  bulb(grp, 10.15, 11.15, -7.2, 0.13, new THREE.Color(3.2, 0.5, 0.4)); // warning light, right building
   // city skyline far behind/below roof level, lit windows at dusk
   const r = rng(1234);
   const winMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.55), fog: false });
@@ -308,14 +332,14 @@ const buildAtap = (kit: Kit): THREE.Group => {
     }
   }
   bunting(b, V(-7.5, 4.4, -5.8), V(4.6, 4.9, -5.2), 0.7, ["#f2c13a", "#d2453a", "#3a7ab6"]);
-  // shadow zone (Aldy fix: robot keluar dari bayangan): the tank/building shadow pools
-  // over the right-back roof; its diagonal edge is the line the mecha crosses into dusk
-  // light. Dark floor patch + tall shadow backdrop behind the tank, both NOINK veils.
+  // shadow zone (Aldy fix2: robot keluar dari bayangan gelap DI ANTARA GEDUNG): shadow
+  // pools out of the gap between the two rooftop buildings; its front edge is the line
+  // the mecha crosses into dusk light. Dark floor patch + gap veil, both NOINK.
   const shadowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.06, 0.11),
     transparent: true, opacity: 0.5, depthWrite: false, fog: false });
   const patchShape = new THREE.Shape();
-  patchShape.moveTo(5.5, 0); patchShape.lineTo(15, 0); patchShape.lineTo(15, 14);
-  patchShape.lineTo(2, 14); patchShape.closePath(); // shape y maps to -z after rotation
+  patchShape.moveTo(2.4, 14); patchShape.lineTo(6.8, 14); patchShape.lineTo(7.6, 1.6);
+  patchShape.lineTo(0.6, 1.6); patchShape.closePath(); // shape y maps to -z: shadow spills from the gap mouth (z-14) to z-1.6
   const patch = new THREE.Mesh(new THREE.ShapeGeometry(patchShape), shadowMat);
   patch.rotation.x = -Math.PI / 2; patch.position.y = 0.06;
   patch.layers.set(NOINK); patch.renderOrder = 1; grp.add(patch);
@@ -332,7 +356,7 @@ const buildAtap = (kit: Kit): THREE.Group => {
   const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(17, 11),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(grad),
       transparent: true, depthWrite: false, fog: false }));
-  backdrop.position.set(8.5, 4.6, -11.2); backdrop.layers.set(NOINK); backdrop.renderOrder = 1;
+  backdrop.position.set(4.6, 4.6, -13.55); backdrop.scale.set(0.42, 1, 1); // veils only the gap slot backdrop.layers.set(NOINK); backdrop.renderOrder = 1;
   grp.add(backdrop);
   b.build(grp);
   return grp;
@@ -363,9 +387,9 @@ const buildConnectors = (kit: Kit): THREE.Group => {
   for (const x of [-6, 6, 19, 32, 44, 56]) { propAt(grp, kit, "lantern", x, 0, -4.4, 3.8); bulb(grp, x, 3.6, -4.4, 0.15); }
   // building under the roof (roof slab local x65..95 at y=6) with lit windows
   const facade = lam("ep1_roofBld", () => ({ map: facadeHD("ep1_roofBldF", 18, 7, { wall: "#b7a58c", shutter: "#54626e", brick: true }) }));
-  box(b, facade, 65, 93, 0, ROOF_Y - 0.06, -15, 5, 0); // top below roof slab: coplanar tops z-fought
-  box(b, M.dark(), 70.2, 71.6, 0, 2.9, 5, 5.12, 0); // street door of the building
-  bulb(grp, 70.9, 3.3, 5.3, 0.15);
+  box(b, facade, 65, 93, 0, ROOF_Y - 0.06, -15, 1.55, 0); // front face BEHIND the staircase lane (z1.8+): Arka climbs outside the wall
+  box(b, M.dark(), 70.2, 71.6, 0, 2.9, 1.55, 1.67, 0); // street door of the building
+  bulb(grp, 70.9, 3.3, 1.9, 0.15);
   // external staircase gang->atap: 16 steps x59.5..67.5 rising 0->6 at z 1.8..4.6, railing outside
   for (let i = 0; i < 16; i++) {
     const x0 = 59.5 + i * 0.5, y1 = (i + 1) * (ROOF_Y / 16);
@@ -444,16 +468,23 @@ const PostChain: React.FC<{ fx: Fx; on: PostToggles }> = ({ fx, on }) => {
 // Arka: pasar (0-85) -> gate/street -> proyek (160-300, beam) -> gate -> gang (375-470, BOHONG)
 // -> street -> external stairs (545-610, climbs 0->6) -> atap (650-900, mecha). Nothing teleports:
 // the liar walks in AND out, the beam stays on the slab, the mecha stays on the roof.
-type Beat = { pose: ArkaPose; x: number; y: number; z: number; groundY: number; phase: number; blink: number;
+type Beat = { pose: ArkaPose; x: number; y: number; z: number; groundY: number; phase: number; blink: number; yaw: number;
   squash: number; stretch: number; beam: { v: number; x: number; y: number; tilt: number };
   bohong: number; mecha: number; mechaX: number; mechaZ: number; mechaShadow: number; glow: number;
-  other: { v: boolean; x: number; z: number; phase: number; variant: number; walking: boolean } };
+  other: { v: boolean; x: number; y: number; z: number; yaw: number; phase: number; variant: number; walking: boolean } };
 const NO_BEAM = { v: 0, x: 26.2, y: 10, tilt: 0 };
 /** travel keyframes [frame, x, y, z]; smootherstep between stops, phase from distance */
+// Route audited clear of walls/props (fix2, Aldy: "arkanya jalan nembus tembok"): front
+// lane z~1.7 past the market stalls and project cart, into the slab from the front,
+// out through the gang mouth with clearance from both wall faces and the exit crates,
+// up the EXTERNAL staircase (building front face is behind it), then across the open
+// roof lane. Every leg passes through a visible opening, never through a wall.
 const TRAVEL: [number, number, number, number][] = [
-  [0, -8.2, 0, 0], [45, -1.4, 0, 0], [85, -1.4, 0, 0], [160, 26.2, 0, 0], [300, 26.2, 0, 0],
-  [375, 48.3, 0, 0], [470, 48.3, 0, 0], [545, 59.5, 0, 3.2], [610, 68, ROOF_Y, 3.2],
-  [650, 78.4, ROOF_Y, 0], [900, 78.4, ROOF_Y, 0],
+  [0, -8.2, 0, 1.6], [45, -1.4, 0, 0.7], [85, -1.4, 0, 0.7],
+  [118, 10.5, 0, 1.8], [145, 20.5, 0, 1.8], [160, 26.2, 0, 0], [300, 26.2, 0, 0],
+  [332, 36.5, 0, 1.9], [375, 48.3, 0, 0.9], [470, 48.3, 0, 0.9],
+  [508, 54.8, 0, 3.0], [545, 59.5, 0, 3.2], [610, 68, ROOF_Y, 3.2],
+  [650, 78.4, ROOF_Y, -0.4], [900, 78.4, ROOF_Y, -0.4],
 ];
 const travelAt = (f: number) => {
   let i = 0;
@@ -466,7 +497,8 @@ const travelAt = (f: number) => {
   for (let k = 0; k < i; k++) dist += Math.hypot(TRAVEL[k + 1][1] - TRAVEL[k][1], TRAVEL[k + 1][2] - TRAVEL[k][2]);
   dist += Math.hypot(x - x0, y - y0);
   const moving = Math.abs(x1 - x0) + Math.abs(y1 - y0) > 0.01 && f > f0 && f < f1;
-  return { x, y, z, phase: dist / 2.85, moving };
+  const yaw = Math.atan2(x1 - x0, (z1 - z0) + 4); // face travel direction, 3/4 to camera
+  return { x, y, z, phase: dist / 2.85, moving, yaw };
 };
 const beatAt = (f: number): Beat => {
   const t = travelAt(f);
@@ -484,27 +516,42 @@ const beatAt = (f: number): Beat => {
   else if (f >= 200 && f < 225) beam = { v: 1, x: 26.2, y: y + 3.1, tilt: 0.04 * Math.sin((f - 200) / 4) * Math.exp(-(f - 200) / 22) };
   else if (f >= 225 && f < 285) { const u = smoother(seg(f, 225, 285)); beam = { v: 1, x: mixN(26.2, 25.1, u), y: mixN(3.1, 0.305, u), tilt: 0.02 * u }; }
   else if (f >= 285) beam = { v: 1, x: 25.1, y: 0.305, tilt: 0.02 }; // sole on slab (slab top y=0.055), stays behind visibly
-  // other person: shopper crosses pasar and exits left; liar walks in from gang exit, then leaves
-  let other: Beat["other"] = { v: false, x: 0, z: -6.2, phase: 0, variant: 1, walking: true };
+  // other person: shopper crosses pasar and exits left; the liar (mandor) walks in from
+  // the gang exit FACING his travel direction, confronts Arka, then turns visibly and
+  // flees the way he came, up the external staircase ahead of Arka, across the roof and
+  // in through the bulkhead door. Yaw always matches movement (fix2: no walking backwards).
+  let other: Beat["other"] = { v: false, x: 0, y: 0, z: -6.2, yaw: -1.25, phase: 0, variant: 1, walking: true };
   if (f < 175) { const u = seg(f, 10, 170); const x = mixN(9.5, -11, u);
-    other = { v: true, x, z: -6.2, phase: (9.5 - x) / 2.4, variant: 1, walking: true }; }
-  else if (f >= 330 && f < 560) {
-    let x: number, walking = true;
-    if (f < 395) x = mixN(60.5, 52.15, smoother(seg(f, 330, 395)));
-    else if (f < 470) { x = 52.15; walking = false; }
-    else x = mixN(52.15, 60.5, smoother(seg(f, 470, 545)));
-    other = { v: true, x, z: -1.2, phase: (60.5 - x) / 2.6, variant: 4, walking };
+    other = { v: true, x, y: 0, z: -6.2, yaw: -1.25, phase: (9.5 - x) / 2.4, variant: 1, walking: true }; }
+  else if (f >= 330 && f < 645) {
+    let x = 52.15, y = 0, z = -0.5, yaw = -1.25, walking = true, dist = 0;
+    if (f < 395) { x = mixN(60.5, 52.15, smoother(seg(f, 330, 395))); yaw = -1.25; dist = 60.5 - x; }
+    else if (f < 470) { walking = false; yaw = mixN(-1.25, -0.55, smoother(seg(f, 395, 418))); dist = 8.35; }
+    else if (f < 508) { const u = smoother(seg(f, 470, 508));
+      x = mixN(52.15, 56.8, u); z = mixN(-0.5, 2.6, u);
+      yaw = mixN(-0.55, 1.3, smoother(seg(f, 470, 490))); dist = 8.35 + u * 5.6; }
+    else if (f < 532) { const u = smoother(seg(f, 508, 532));
+      x = mixN(56.8, 59.4, u); z = mixN(2.6, 3.2, u); yaw = 1.3; dist = 13.95 + u * 2.7; }
+    else if (f < 588) { const u = smoother(seg(f, 532, 588));
+      x = mixN(59.4, 67.9, u); y = mixN(0, ROOF_Y, u); z = 3.2; yaw = 1.3; dist = 16.65 + u * 10.4; }
+    else if (f < 625) { const u = smoother(seg(f, 588, 625));
+      x = mixN(67.9, 71.85, u); y = ROOF_Y; z = mixN(3.2, -4.5, u);
+      yaw = Math.atan2(71.85 - 67.9, (-4.5 - 3.2) + 4); dist = 27.05 + u * 8.6; }
+    else { const u = smoother(seg(f, 625, 645));
+      x = 71.85; y = ROOF_Y; z = mixN(-4.5, -6.5, u); yaw = Math.PI; dist = 35.65 + u * 2; }
+    other = { v: true, x, y, z, yaw, phase: dist / 2.6, variant: 4, walking };
   }
   const pop = f < 405 ? 0 : easeOutBack(seg(f, 405, 413)) * (1 + 0.04 * Math.sin((f - 405) / 3));
   const bohong = pop * (f < 470 ? 1 : Math.max(0, 1 - seg(f, 470, 500)));
-  // mecha keluar dari bayangan (Aldy fix): red sensor eye wakes inside the tank shadow
-  // first (650-690, body near-black silhouette), then it steps out across the shadow
-  // edge into dusk light (690-800), feet planting on the roof; never pops in or flies.
+  // mecha keluar dari bayangan gelap DI ANTARA GEDUNG (Aldy fix2): red sensor eye wakes
+  // deep inside the dark gap between the two rooftop buildings first (650-690, body
+  // near-black silhouette), then it steps forward-left out of the gap mouth across the
+  // shadow edge into dusk light (690-800), feet planting on the roof; never pops/flys.
   const mecha = smoother(seg(f, 690, 800)); // step-out progress
-  const mechaShadow = 1 - smoother(seg(f, 700, 795)); // 1 = swallowed by shadow
+  const mechaShadow = 1 - smoother(seg(f, 725, 800)); // stays swallowed until it nears the gap mouth
   const eyeWake = seg(f, 650, 685);
-  return { pose, x: t.x, y, z: t.z, groundY: t.y, phase: t.phase, blink, squash, stretch, beam,
-    bohong, mecha, mechaX: mixN(84.8, 83.45, mecha), mechaZ: mixN(-4.9, -4.7, mecha),
+  return { pose, x: t.x, y, z: t.z, groundY: t.y, phase: t.phase, blink, yaw: t.yaw, squash, stretch, beam,
+    bohong, mecha, mechaX: mixN(84.6, 82.7, mecha), mechaZ: mixN(-10.6, -4.5, mecha),
     mechaShadow, glow: (0.25 + 0.75 * eyeWake) * (0.55 + 0.45 * Math.sin(f / 4)), other };
 };
 
@@ -923,8 +970,8 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   // roof reveal: camera eases right so Arka (left) AND the shadow/tank (right) share
   // the frame; the sensor eye waking in the shadow must be visible, not off-frame
   const roofBlend = smoother(seg(jf, 635, 695));
-  const look = V(mixN(a.x + 1.0, 81.7, roofBlend), a.groundY + 2.65, -5);
-  cam.position.set(mixN(a.x + 0.6 + orbit, 81.3 + orbit * 0.15, roofBlend), a.groundY + 3.9, 16.8);
+  const look = V(mixN(a.x + 1.0, 81.6, roofBlend), a.groundY + 2.65, -5);
+  cam.position.set(mixN(a.x + 0.6 + orbit, 81.2 + orbit * 0.15, roofBlend), a.groundY + 3.9, 16.8);
   cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 42; cam.near = 1.2; cam.far = 750; // tight near/far: floor depth precision (anti z-fight)
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   rig.sky.position.copy(cam.position);
@@ -960,7 +1007,7 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   poseHuman(rig.arka3d, a.pose, a.phase, f, a.blink);
   rig.arka3d.group.visible = true;
   rig.arka3d.group.position.set(a.x, a.y - 0.03, a.z);
-  rig.arka3d.group.rotation.y = a.pose === "run" ? 1.12 : a.pose === "alert" ? 0.55 : a.pose === "watch" ? 0.75 : a.pose === "catch" ? 0.12 : 0.18;
+  rig.arka3d.group.rotation.y = a.pose === "run" ? a.yaw : a.pose === "alert" ? 0.55 : a.pose === "watch" ? 0.75 : a.pose === "catch" ? 0.12 : 0.18;
   rig.arka3d.group.scale.set(0.88 * a.stretch, 0.88 * a.squash, 0.88);
   rig.blob.r = rig.pool.req("blob|contact|arka", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
   rig.blob.mesh.visible = true;
@@ -973,12 +1020,12 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   rig.other3d.group.visible = a.other.v;
   if (a.other.v) {
     poseHuman(rig.other3d, a.other.walking ? "walk" : "alert", a.other.phase, f, 0);
-    rig.other3d.group.position.set(a.other.x, -0.03, a.other.z);
-    rig.other3d.group.rotation.y = a.other.walking ? (jf < 175 ? -1.05 : -0.95) : -0.45;
+    rig.other3d.group.position.set(a.other.x, a.other.y - 0.03, a.other.z);
+    rig.other3d.group.rotation.y = a.other.yaw; // body/face always along travel (fix2)
   }
   rig.otherBlob.r = rig.pool.req("blob|contact|other", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
   rig.otherBlob.mesh.visible = a.other.v;
-  rig.otherBlob.mesh.position.set(a.other.x, 0.085, a.other.z + 0.05);
+  rig.otherBlob.mesh.position.set(a.other.x, a.other.y + 0.085, a.other.z + 0.05);
   rig.otherBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
   rig.otherBlob.mesh.scale.set(1.4, 0.75, 1);
   updateCrowd(rig.crowd, f, jf);
@@ -996,13 +1043,13 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   if (rig.bohong.mesh.visible) {
     rig.bohong.r = rig.pool.req("bohong", 640, 300, 1, drawBohong);
     rig.bohong.use(false);
-    rig.bohong.mesh.position.set(a.other.x, 3.14, a.other.z + 0.2);
+    rig.bohong.mesh.position.set(a.other.x, a.other.y + 3.14, a.other.z + 0.2);
     rig.bohong.mesh.quaternion.copy(cam.quaternion);
     rig.bohong.mesh.scale.set(1.66 * a.bohong, 0.78 * a.bohong, 1);
   }
-  // 3D mecha emerges FROM THE SHADOW: sensor eye wakes in the tank shadow (jf 650-690,
-  // near-black silhouette), then heavy steps carry it across the shadow edge into dusk
-  // light (690-800), flat feet planting on the roof; it stays. Never pops in, never flies.
+  // 3D mecha emerges FROM THE DARK GAP BETWEEN THE BUILDINGS: sensor eye wakes inside
+  // the gap (jf 650-690, near-black silhouette), then heavy steps carry it forward-left
+  // out of the gap mouth into dusk light (690-800), flat feet planting; it stays.
   rig.mecha3d.group.visible = jf >= 648;
   if (rig.mecha3d.group.visible) {
     const moving = a.mecha > 0.01 && a.mecha < 0.99;
