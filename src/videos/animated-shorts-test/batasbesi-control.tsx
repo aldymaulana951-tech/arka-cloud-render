@@ -533,10 +533,10 @@ const replayAt = (f: number) => {
   const K: [number, number, number, number, number][] = [
     [0, -1.42, 5.6, 0.5, 0], [0.06, -1.4, 5.55, 0.5, 1],
     [0.42, -0.84, 4.55, 0.34, 1], // contact with shoulder
-    [0.5, -0.42, 4.85, 0.95, 1], // bounce up-right, spinning
-    [0.68, -0.05, 3.95, 1.75, 1],
-    [0.8, 0.02, 3.22, 1.52, 1], // lands lying on replay ground
-    [0.9, 0.02, 3.22, 1.52, 1], [1, -1.42, 5.6, 0.5, 0], // rewind fade (replay UI)
+    [0.5, -0.42, 4.7, 0.72, 1], // bounce up-right, rotasi landai
+    [0.68, -0.05, 3.95, 1.28, 1],
+    [0.8, 0.02, 3.22, 1.42, 1], // lands lying on replay ground
+    [0.9, 0.02, 3.22, 1.42, 1], [1, -1.42, 5.6, 0.5, 0], // rewind fade (replay UI)
   ];
   let i = 0;
   while (i < K.length - 2 && t > K[i + 1][0]) i++;

@@ -866,10 +866,13 @@ const rakaPoseAt = (f: number, x: number): { pose: Pose; pain: number; yaw: numb
     const flail = mkPose({ hipsY: 0.85, armL: [2.6, 0.8, -0.4], armR: [2.2, -0.8, -0.6],
       legL: [-0.7, 0.2, 0.9], legR: [0.5, -0.2, 1.2], headX: 0.3 });
     pose = lerpPose(flail, poseHurtSit(f), smoother(seg(f, 1560, 1620)));
-    pose.tiltX = Math.PI * 2 * easeOut(u);
-    pose.hipsY = mixN(1.3, 0.55, u) + Math.sin(Math.PI * u) * 0.25;
+    // Jatuh tersungkur miring lalu duduk: TANPA roll 360 derajat (Aldy: Raka
+    // berputar-putar seperti gasing). Pitch kecil + miring samping, lalu stabil.
+    pose.tiltX = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.55;
+    pose.tiltZ = Math.sin(Math.PI * Math.min(1, u * 0.92)) * 0.85;
+    pose.hipsY = mixN(1.05, 0.55, smoother(u));
     pain = seg(f, 1500, 1560); yaw = 1.3;
-    return { pose, pain, yaw, airY: Math.sin(Math.PI * Math.min(1, u * 1.12)) * 0.8 };
+    return { pose, pain, yaw, airY: 0 }; // kaki/badan kontak dek saat jatuh
   } else if (f < 1750) { pose = poseHurtSit(f); pain = 1; yaw = 0.6; }
   else if (f < 2120) {
     pose = lerpPose(poseHurtSit(f), poseCrawl(x / 1.05), smoother(seg(f, 1750, 1830)));
@@ -945,8 +948,8 @@ const pillarAt = (f: number): { pos: THREE.Vector3; dir: THREE.Vector3 } => {
   }
   const keys: { f: number; pos: THREE.Vector3; dir: THREE.Vector3 }[] = [
     { f: 1500, pos: PILLAR_BASE.clone().addScaledVector(fallDir(1.27), PILLAR_LEN / 2), dir: fallDir(1.27) },
-    { f: 1540, pos: V(42.1, 5.1, 1.7), dir: V(-0.28, 0.92, 0.27).normalize() }, // memantul seperti gabus
-    { f: 1590, pos: V(43.5, 3.6, 2.75), dir: V(0.52, 0.58, 0.34).normalize() },
+    { f: 1540, pos: V(42.1, 4.7, 1.7), dir: V(-0.34, 0.82, 0.45).normalize() }, // memantul seperti gabus, rotasi landai
+    { f: 1590, pos: V(43.5, 3.4, 2.75), dir: V(0.38, 0.52, 0.42).normalize() },
     { f: 1635, pos: V(43.8, 2.38, 3.0), dir: V(0.88, 0.17, 0.28).normalize() }, // mendarat menempel railing/dek
     { f: 1675, pos: V(43.8, 2.28, 3.0), dir: V(0.88, 0.14, 0.28).normalize() },
     { f: 2550, pos: V(43.8, 2.28, 3.0), dir: V(0.88, 0.14, 0.28).normalize() },
@@ -955,7 +958,7 @@ const pillarAt = (f: number): { pos: THREE.Vector3; dir: THREE.Vector3 } => {
   while (i < keys.length - 2 && f > keys[i + 1].f) i++;
   const a = keys[i], b = keys[i + 1], u = seg(f, a.f, b.f);
   const pos = a.pos.clone().lerp(b.pos, u);
-  if (i === 0) pos.y += Math.sin(Math.PI * u) * 0.55; // busur pantulan
+  if (i === 0) pos.y += Math.sin(Math.PI * u) * 0.3; // busur pantulan rendah
   return { pos, dir: a.dir.clone().lerp(b.dir, u).normalize() };
 };
 const DRONE_X: Key[] = [[0, 8], [600, 16], [1000, 24], [1200, 30], [1330, 36], [1400, 43.8], [1460, 45.2], [1540, 46.3], [1600, 46.5], [2550, 46.5]];
@@ -1113,7 +1116,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   rig.hemi.color.set(P.sky); rig.hemi.groundColor.set(P.ground); rig.hemi.intensity = P.hemiI;
   rig.clouds.forEach((m, i) => {
     (m.material as THREE.MeshBasicMaterial).map = rig.dayMaps[i % 4];
-    m.lookAt(cam.position.x, m.position.y, cam.position.z);
+    m.rotation.set(0, 0, 0); // orientasi tetap menghadap kamera awal, tidak berputar mengikuti kamera
   });
   gradeFor(fx.grade, "day");
   fx.lens.focus = cam.position.distanceTo(look); fx.lens.cInf = 0.55;
@@ -1215,9 +1218,9 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
       rig.drone.group.rotation.set(0.12 * seg(f, 1200, 1400), Math.atan2(-(dz2 - dz), Math.max(0.01, dx2 - dx)), -0.18 * seg(f, 1200, 1400));
     } else if (f < 1600) { // tumbling setelah tabrakan
       const u = seg(f, 1400, 1600);
-      rig.drone.group.rotation.set(u * 5.2, 0.6 + u * 2.4, u * 3.4);
+      rig.drone.group.rotation.set(0.12 + u * 0.55, 0.6 + u * 0.5, -0.18 + u * 0.65); // jatuh miring terkendali, bukan tumbling berputar
     } else {
-      rig.drone.group.rotation.set(0.42, 3.0, 0.3); // terbenam miring di busa
+      rig.drone.group.rotation.set(0.67, 1.1, 0.47); // terbenam miring di busa, orientasi akhir = akhir jatuh (tanpa lompat rotasi)
     }
     const spin = f < 1600 ? amb * 2.4 : 1600 * 2.4 + (1 - Math.exp(-(amb - 1600) / 45)) * 95;
     rig.drone.rotors.forEach((r, i) => { r.rotation.y = spin * (i % 2 ? -1 : 1); });
@@ -1230,7 +1233,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     // drone kedua: patroli jauh di atas tribun sepanjang beat
     const d2x = 14 + Math.sin(amb / 420) * 16;
     rig.drone2.group.position.set(d2x, 12.6 + Math.sin(amb / 90) * 0.35, -13.5);
-    rig.drone2.group.rotation.set(0.05, Math.cos(amb / 420) > 0 ? 0.15 : Math.PI - 0.15, 0.08);
+    rig.drone2.group.rotation.set(0.05, Math.atan2(Math.cos(amb / 420) * 3, 0.35), 0.08); // heading berbelok halus, tidak flip seketika
     rig.drone2.rotors.forEach((r, i) => { r.rotation.y = amb * 2.2 * (i % 2 ? -1 : 1); });
     rig.drone2.eyeMat.color.setRGB(0.4, 1.9, 2.3);
   }
@@ -1239,7 +1242,15 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   {
     const { pos, dir } = pillarAt(f);
     rig.pillar.position.copy(pos);
-    rig.pillar.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+    { // basis stabil: sumbu Y = dir, roll dijaga konsisten thd dunia agar
+      // label/tekstur pilar tidak berputar mengelilingi sumbunya sendiri
+      const yA = dir.clone().normalize();
+      const ref = Math.abs(yA.z) < 0.9 ? V(0, 0, 1) : V(1, 0, 0);
+      const xA = new THREE.Vector3().crossVectors(yA, ref).normalize();
+      const zA = new THREE.Vector3().crossVectors(xA, yA).normalize();
+      const m = new THREE.Matrix4().makeBasis(xA, yA, zA);
+      rig.pillar.quaternion.setFromRotationMatrix(m);
+    }
     rig.pillarBlob.position.set(pos.x, Math.max(0.09, groundYAt(pos.x) + 0.09), pos.z + 0.1);
     const horiz = Math.sqrt(Math.max(0, 1 - dir.y * dir.y));
     rig.pillarBlob.scale.set(1.2 + horiz * 3.4, 1, 0.9 + horiz * 1.2);
@@ -1305,7 +1316,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
         burst.o.x + (seed[0] - 0.5) * 7 * t + Math.sin(f / 7 + seed[3] * 9) * 0.3,
         burst.o.y + (1.6 + seed[1] * 2.2) * t - 2.6 * t * t,
         burst.o.z + (seed[2] - 0.5) * 8 * t);
-      m.rotation.set(f / 6 + seed[0] * 7, f / 8 + seed[1] * 7, seed[2] * 7);
+      m.rotation.set(t * 1.6 + seed[0] * 7, t * 1.1 + seed[1] * 7, seed[2] * 7); // flutter pelan, bukan berputar liar
     });
     // sparks: drone menghantam kabel + pilar mengenai bahu
     const sparkBursts = [{ f0: 1400, o: V(43.8, 9.12, -3.5) }, { f0: 1500, o: V(39.85, 3.68, 2.55) }];
