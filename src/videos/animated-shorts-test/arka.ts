@@ -80,26 +80,33 @@ export const drawArka = (p: Pen, pose: ArkaPose, phase: number, blink: number, b
   if (pose === "catch") beam(p, beamTilt);
 };
 
-/** red "BOHONG" sign only Arka can see: a simple box, per Aldy's 2026-12-11 rule
- *  (the only thing allowed to appear suddenly; everything else must enter visibly).
- *  Canvas 640x300 design space, pop handled by card scale. */
+/** "BOHONG" label + arrow only Arka can see, chosen by Aldy 2026-12-11 from
+ *  six references (the only thing allowed to appear suddenly; everything else
+ *  must enter visibly). Canvas 640x300 design space, pop handled by card scale. */
 export const drawBohong = (p: Pen) => {
   const g = p.g;
   g.save();
   g.translate(320, 150);
-  // simple red box, no jagged burst
-  g.fillStyle = "#d92323";
-  g.strokeStyle = "#8f0f0f";
-  g.lineWidth = 10;
+  // dark label with red text and a downward arrow pointing at the liar
+  g.fillStyle = "#141419";
+  g.strokeStyle = "#000000";
+  g.lineWidth = 8;
   g.beginPath();
-  g.rect(-290, -105, 580, 210);
+  g.roundRect(-290, -125, 580, 180, 36);
   g.fill();
   g.stroke();
-  g.fillStyle = "#ffffff";
-  g.font = "900 118px Arial, Helvetica, sans-serif";
+  g.beginPath();
+  g.moveTo(-55, 52);
+  g.lineTo(55, 52);
+  g.lineTo(0, 140);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#ff4646";
+  g.font = "900 112px Arial, Helvetica, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("BOHONG", 0, 6);
+  g.fillText("BOHONG", 0, -32);
   g.restore();
 };
 
