@@ -19,7 +19,7 @@ import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "./grade";
 import { Kit } from "./build";
 import { TONE } from "./shade";
 import { Pool, Actor, Fx as FxCard } from "./cast";
-import { drawArka, drawBohong, drawMecha, ArkaPose } from "./arka";
+import { drawArka, drawBeamCard, drawBohong, drawMecha, ArkaPose } from "./arka";
 import { fxContact } from "./toon";
 import { AtmosphereEffect, AtmosphereToggles, ATMOSPHERE_DEFAULTS } from "./atmosphere";
 import { NOINK } from "./ink";
@@ -54,6 +54,9 @@ const stage4On = (): boolean => (getInputProps() as { character?: { stage4?: boo
 /** Stage-5 camera/motion test: OFF by default; the ArkaStage5 composition turns it on via
  *  defaultProps (with character.stage4). `{ motion: { stage5: false } }` returns exactly to stage 4. */
 const stage5On = (): boolean => (getInputProps() as { motion?: { stage5?: boolean } }).motion?.stage5 === true;
+/** Stage-8 master: single continuous 450 f timeline (no loop reset), continuity rule enforced.
+ *  OFF by default; ArkaStage8 turns it on. `{ master: { stage8: false } }` = exactly stage 7 beat. */
+const stage8On = (): boolean => (getInputProps() as { master?: { stage8?: boolean } }).master?.stage8 === true;
 /** Stage-6 selective atmosphere: OFF by default; ArkaStage6 turns it on via defaultProps
  *  (with character.stage4 + motion.stage5). `{ atmosphere: { stage6: false } }` = exactly stage 5.
  *  Individual dials (ao/rays/vignette/haze/grain/particles, 0..1) override the accepted defaults
@@ -93,27 +96,29 @@ const smoother = (v: number) => { const x = clamp01(v); return x * x * x * (x * 
 const easeInOut = (v: number) => { const x = clamp01(v); return x < 0.5 ? 4 * x * x * x : 1 - ((-2 * x + 2) ** 3) / 2; };
 const easeOutBack = (v: number) => { const x = clamp01(v), c = 1.70158; return 1 + (c + 1) * ((x - 1) ** 3) + c * ((x - 1) ** 2); };
 const seg = (f: number, a: number, b: number) => clamp01((f - a) / (b - a));
-type ArkaState = ReturnType<typeof arkaAt> & { squash: number; stretch: number };
+type BeamState = { v: number; x: number; y: number; tilt: number };
+type ArkaState = ReturnType<typeof arkaAt> & { squash: number; stretch: number; beam: BeamState };
+const NO_BEAM: BeamState = { v: 0, x: 8.2, y: 12, tilt: 0 };
 const arkaAt5 = (f: number): ArkaState => {
   const blink = (f >= 14 && f < 18) || (f >= 98 && f < 100) ? 1 : 0;
   // stand: breathing idle (tiny bob), anticipation crouch 24-30
   if (f < 30) {
     const crouch = smoother(seg(f, 24, 30));
     return { pose: f < 24 ? "stand" : "alert", x: 9.3, y: 6 + 0.02 * Math.sin(f / 5) - 0.06 * crouch,
-      phase: 0, blink, beamTilt: 0, bohong: 0, mecha: 0, glow: 0, squash: 1 - 0.07 * crouch, stretch: 1 + 0.04 * crouch };
+      phase: 0, blink, beamTilt: 0, bohong: 0, mecha: 0, glow: 0, squash: 1 - 0.07 * crouch, stretch: 1 + 0.04 * crouch, beam: NO_BEAM };
   }
   // run: ease-in launch, steady middle, ease-out into the stop; stride phase follows distance
   if (f < 58) {
     const u = seg(f, 30, 58), dist = easeInOut(Math.min(1, u * 1.08));
     return { pose: "run", x: 9.3 - 0.9 * dist, y: 6, phase: dist * 2.4, blink: 0, beamTilt: 0,
-      bohong: 0, mecha: 0, glow: 0, squash: 1, stretch: 1 };
+      bohong: 0, mecha: 0, glow: 0, squash: 1, stretch: 1, beam: NO_BEAM };
   }
   // anticipation: deeper crouch 58-64, then jump with hang time at the apex, catch, fall, impact hold
   if (f < 96) {
     if (f < 64) {
       const crouch = smoother(seg(f, 58, 64));
       return { pose: "alert", x: 8.4, y: 6 - 0.09 * crouch, phase: 0, blink: 0, beamTilt: 0,
-        bohong: 0, mecha: 0, glow: 0, squash: 1 - 0.1 * crouch, stretch: 1 + 0.06 * crouch };
+        bohong: 0, mecha: 0, glow: 0, squash: 1 - 0.1 * crouch, stretch: 1 + 0.06 * crouch, beam: NO_BEAM };
     }
     if (f < 88) {
       const u = seg(f, 64, 88);
@@ -122,24 +127,86 @@ const arkaAt5 = (f: number): ArkaState => {
       const stretch = 1 + 0.06 * Math.sin(Math.PI * clamp01(u * 1.6)) * (u < 0.5 ? 1 : 0.4);
       return { pose: "catch", x: 8.4 - 0.2 * smoother(u), y: 6 + jump, phase: 0, blink: 0,
         beamTilt: 0.12 * Math.sin(u * 10) * Math.exp(-3 * u), bohong: 0, mecha: 0, glow: 0,
-        squash: 2 - stretch, stretch };
+        squash: 2 - stretch, stretch, beam: NO_BEAM };
     }
     // landing impact hold 88-96: squash then recover with a small overshoot
     const u = seg(f, 88, 96), squash = 1 - 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.4)) + 0.02 * Math.sin(u * 9) * (1 - u);
     return { pose: "catch", x: 8.2, y: 6 - 0.05 * (1 - squash) * 4, phase: 0, blink: 0,
-      beamTilt: 0.03 * Math.sin(u * 8) * (1 - u), bohong: 0, mecha: 0, glow: 0, squash, stretch: 2 - squash };
+      beamTilt: 0.03 * Math.sin(u * 8) * (1 - u), bohong: 0, mecha: 0, glow: 0, squash, stretch: 2 - squash, beam: NO_BEAM };
   }
   // BOHONG: stamp pops with overshoot at 100, whip push-in handled by camera
   if (f < 120) {
     const pop = f < 100 ? 0 : easeOutBack(seg(f, 100, 108)), pulse = 1 + 0.04 * Math.sin((f - 100) / 3);
     return { pose: "alert", x: 8.2, y: 6, phase: 0, blink, beamTilt: 0,
-      bohong: pop * pulse, mecha: 0, glow: 0, squash: 1, stretch: 1 };
+      bohong: pop * pulse, mecha: 0, glow: 0, squash: 1, stretch: 1, beam: NO_BEAM };
   }
   // mecha reveal: slow slide-in, eye glow breathes, BOHONG fades
   const u = seg(f, 120, 150);
   return { pose: "watch", x: 8.2, y: 6, phase: 0, blink: f >= 132 && f < 136 ? 1 : 0, beamTilt: 0,
     bohong: Math.max(0, 1 - u * 2.4), mecha: smoother(seg(f, 120, 142)),
-    glow: 0.55 + 0.45 * Math.sin(f / 4), squash: 1, stretch: 1 };
+    glow: 0.55 + 0.45 * Math.sin(f / 4), squash: 1, stretch: 1, beam: NO_BEAM };
+};
+
+/** ---- Stage 8 master timeline: ONE continuous 450 f arc, continuity rule enforced ----
+ *  Arka runs in from the screen-left edge (0-40) -> stands (40-105) -> runs to the catch
+ *  point (105-140) while the steel beam is SEEN falling from above (125-165) -> jump &
+ *  catch (150-185) -> landing hold (185-215) -> beam lowered to the ground and left there
+ *  (215-245) -> BOHONG label pops (255, the only sudden appearance allowed) -> mecha slides
+ *  out from behind the right tower (345-405) and stays. Nothing pops in or out. */
+const arkaAt8 = (f: number): ArkaState => {
+  const blink = (f >= 62 && f < 66) || (f >= 250 && f < 252) ? 1 : 0;
+  const base = { phase: 0, blink, beamTilt: 0, bohong: 0, mecha: 0, glow: 0, squash: 1, stretch: 1, beam: NO_BEAM };
+  // beam path: falls from above the frame, meets his hands, lowered, rests on the quay
+  const beamAt = (arkaY: number): BeamState => {
+    if (f < 125) return NO_BEAM;
+    if (f < 165) { const u = seg(f, 125, 165); return { v: 1, x: 8.2, y: 12.6 - 3.4 * u * u, tilt: 0.1 * (1 - u) }; }
+    if (f < 215) return { v: 1, x: 8.2, y: arkaY + 2.2, tilt: 0.05 * Math.sin((f - 165) / 4) * Math.exp(-(f - 165) / 25) };
+    if (f < 245) { const u = smoother(seg(f, 215, 245)); return { v: 1, x: 8.2 - 0.5 * u, y: 8.2 - 1.85 * u, tilt: 0.03 * u }; }
+    return { v: 1, x: 7.7, y: 6.35, tilt: 0.03 };
+  };
+  if (f < 40) { const u = easeInOut(seg(f, 0, 40)); return { ...base, pose: "run", x: 11.2 - 1.9 * u, y: 6, phase: u * 7 }; }
+  if (f < 105) { const crouch = smoother(seg(f, 98, 105));
+    return { ...base, pose: f < 98 ? "stand" : "alert", x: 9.3, y: 6 + 0.02 * Math.sin(f / 5) - 0.06 * crouch,
+      squash: 1 - 0.07 * crouch, stretch: 1 + 0.04 * crouch }; }
+  if (f < 140) { const u = seg(f, 105, 140), dist = easeInOut(Math.min(1, u * 1.08));
+    return { ...base, pose: "run", x: 9.3 - 0.9 * dist, y: 6, phase: dist * 2.4, beam: beamAt(6) }; }
+  if (f < 150) { const crouch = smoother(seg(f, 140, 150));
+    return { ...base, pose: "alert", x: 8.4, y: 6 - 0.09 * crouch, squash: 1 - 0.1 * crouch, stretch: 1 + 0.06 * crouch, beam: beamAt(6) }; }
+  if (f < 185) { const u = seg(f, 150, 185);
+    const jump = Math.sin(Math.PI * (0.5 - 0.5 * Math.cos(Math.PI * clamp01(u)))) * 1.5;
+    const stretch = 1 + 0.06 * Math.sin(Math.PI * clamp01(u * 1.6)) * (u < 0.5 ? 1 : 0.4);
+    return { ...base, pose: "catch", x: 8.4 - 0.2 * smoother(u), y: 6 + jump, squash: 2 - stretch, stretch, beam: beamAt(6 + jump) }; }
+  if (f < 215) { const u = seg(f, 185, 215), squash = 1 - 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.4)) + 0.02 * Math.sin(u * 9) * (1 - u);
+    return { ...base, pose: "catch", x: 8.2, y: 6 - 0.05 * (1 - squash) * 4, squash, stretch: 2 - squash, beam: beamAt(6) }; }
+  if (f < 245) return { ...base, pose: "catch", x: 8.2, y: 6, beam: beamAt(6) };
+  if (f < 345) { const pop = f < 255 ? 0 : easeOutBack(seg(f, 255, 263)), pulse = 1 + 0.04 * Math.sin((f - 255) / 3);
+    const fade = f < 320 ? 1 : Math.max(0, 1 - seg(f, 320, 345));
+    return { ...base, pose: "alert", x: 8.2, y: 6, bohong: pop * pulse * fade, beam: beamAt(6) }; }
+  const u = seg(f, 345, 450);
+  return { ...base, pose: "watch", x: 8.2, y: 6, blink: f >= 392 && f < 396 ? 1 : 0,
+    mecha: smoother(seg(f, 345, 405)), glow: 0.55 + 0.45 * Math.sin(f / 4), beam: beamAt(6) };
+};
+const camKeys8: { f: number; dolly: number; orbit: number; panX: number; panY: number; fov: number; roll: number }[] = [
+  { f: 0,   dolly: 0.00, orbit: 0.50,  panX: 0.30,  panY: 0.00, fov: 41,   roll: 0 },
+  { f: 40,  dolly: 0.50, orbit: -0.10, panX: 0.00,  panY: 0.00, fov: 40,   roll: 0.008 },
+  { f: 105, dolly: 0.66, orbit: -0.20, panX: -0.08, panY: 0.06, fov: 39.5, roll: 0.01 },
+  { f: 140, dolly: 0.88, orbit: -0.77, panX: -0.39, panY: 0.25, fov: 38.5, roll: -0.015 },
+  { f: 165, dolly: 1.21, orbit: -0.94, panX: -0.44, panY: 0.55, fov: 37.5, roll: 0.02 },
+  { f: 195, dolly: 1.10, orbit: -0.94, panX: -0.44, panY: 0.22, fov: 38,   roll: 0.01 },
+  { f: 245, dolly: 1.10, orbit: -0.88, panX: -0.41, panY: 0.17, fov: 38,   roll: 0.008 },
+  { f: 262, dolly: 1.32, orbit: -0.80, panX: -0.37, panY: 0.30, fov: 37,   roll: -0.03 },
+  { f: 345, dolly: 1.15, orbit: -0.60, panX: -0.25, panY: 0.30, fov: 38.5, roll: -0.015 },
+  { f: 450, dolly: 0.33, orbit: 0.39,  panX: 0.22,  panY: 0.39, fov: 42,   roll: 0.015 },
+];
+const camAt8 = (f: number) => {
+  let a = camKeys8[0], b = camKeys8[camKeys8.length - 1];
+  for (let i = 0; i < camKeys8.length - 1; i++) {
+    if (f >= camKeys8[i].f && f <= camKeys8[i + 1].f) { a = camKeys8[i]; b = camKeys8[i + 1]; break; }
+  }
+  const u = seg(f, a.f, b.f), k = a.f === 245 ? easeOut(u) : smoother(u);
+  const mixN = (x: number, y: number) => x + (y - x) * k;
+  return { dolly: mixN(a.dolly, b.dolly), orbit: mixN(a.orbit, b.orbit), panX: mixN(a.panX, b.panX),
+    panY: mixN(a.panY, b.panY), fov: mixN(a.fov, b.fov), roll: mixN(a.roll, b.roll) };
 };
 /** Stage-5 camera: offsets applied on top of the frozen stage-3 framing, in camera-local space.
  *  dolly = metres toward the look point, panX/panY = look-target shift (right/up), orbit = lateral
@@ -293,18 +360,21 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
   const post = on.enabled ? <PostChain fx={fx} on={on} atm={atm} /> : null;
   const cam = camera as THREE.PerspectiveCamera;
   const s4 = stage4On();
-  const s5 = s4 && stage5On();
+  const s8 = s4 && stage8On();
+  const s5 = s4 && (stage5On() || s8);
   const s6 = s5 && atm.stage6;
   const wf = s4 ? 200 : f; // stage-4 test: frozen stage-3 framing, Arka is what moves
   target.copy(world.update(s4 ? 2 : id, wf, cam, scene));
   if (s5) {
     // stage-5 camera move on top of the frozen framing, in camera-local space
-    const k = camAt5(f);
+    const k = s8 ? camAt8(f) : camAt5(f);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
     const fwdv = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
     // tiny decaying shake on landing impact (88-94) and BOHONG stamp (100-104)
-    const shake = (f >= 88 && f < 94 ? 0.05 * (1 - (f - 88) / 6) : 0) + (f >= 100 && f < 104 ? 0.04 * (1 - (f - 100) / 4) : 0);
+    const shake = s8
+      ? (f >= 185 && f < 191 ? 0.05 * (1 - (f - 185) / 6) : 0) + (f >= 255 && f < 259 ? 0.04 * (1 - (f - 255) / 4) : 0)
+      : (f >= 88 && f < 94 ? 0.05 * (1 - (f - 88) / 6) : 0) + (f >= 100 && f < 104 ? 0.04 * (1 - (f - 100) / 4) : 0);
     const shX = shake * Math.sin(f * 2.7), shY = shake * Math.cos(f * 3.4);
     cam.position.addScaledVector(fwdv, k.dolly).addScaledVector(right, k.orbit + shX).addScaledVector(up, shY);
     target.addScaledVector(right, k.panX).addScaledVector(up, k.panY);
@@ -317,15 +387,16 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
     pool: new Pool(),
     arka: new Actor(world.root),
     bohong: new FxCard(world.root),
+    beam: new FxCard(world.root),
     mecha: new FxCard(world.root),
     blob: new FxCard(world.root),
     dust: makeDust(),
   }), [world]);
   if (s4) {
-    const a: ArkaState = s5 ? arkaAt5(f) : { ...arkaAt(f), squash: f >= 86 && f < 92 ? 0.95 : 1, stretch: 1 };
+    const a: ArkaState = s8 ? arkaAt8(f) : s5 ? arkaAt5(f) : { ...arkaAt(f), squash: f >= 86 && f < 92 ? 0.95 : 1, stretch: 1, beam: NO_BEAM };
     const q = (v: number) => Math.round(v * 60) / 60;
     s4kit.arka.r = s4kit.pool.req(`arka|${a.pose}|${q(a.phase)}|${a.blink}|${q(a.beamTilt)}`, 1080, 1800, 1.8,
-      (p) => drawArka(p, a.pose, a.phase, a.blink, a.beamTilt));
+      (p) => drawArka(p, a.pose, a.phase, a.blink, a.beamTilt, s8));
     s4kit.arka.mesh.visible = true;
     s4kit.arka.mesh.position.set(a.x, a.y, -30.8);
     s4kit.arka.mesh.rotation.set(0, Math.atan2(cam.position.x - a.x, cam.position.z + 30.8), 0);
@@ -336,6 +407,15 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
     s4kit.blob.mesh.rotation.set(-Math.PI / 2, 0, 0);
     const bs = a.pose === "catch" ? 0.55 : 0.8;
     s4kit.blob.mesh.scale.set(bs, bs * 0.75, 1);
+    s4kit.beam.mesh.visible = s8 && a.beam.v > 0.02;
+    if (s4kit.beam.mesh.visible) {
+      const tq = Math.round(a.beam.tilt * 60) / 60;
+      s4kit.beam.r = s4kit.pool.req(`beam|${tq}`, 640, 160, 1, (p) => drawBeamCard(p, tq));
+      s4kit.beam.use(false);
+      s4kit.beam.mesh.position.set(a.beam.x, a.beam.y, -30.7);
+      s4kit.beam.mesh.quaternion.copy(cam.quaternion);
+      s4kit.beam.mesh.scale.set(2.9, 0.72, 1);
+    }
     s4kit.bohong.mesh.visible = a.bohong > 0.02;
     if (s4kit.bohong.mesh.visible) {
       s4kit.bohong.r = s4kit.pool.req("bohong", 640, 300, 1, drawBohong);
@@ -362,9 +442,9 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
     s4kit.dust.visible = s6 && atm.particles > 0.01;
     if (s4kit.dust.visible) updateDust(s4kit.dust, f, atm.particles);
     s4kit.pool.flush();
-    s4kit.arka.bind(); s4kit.blob.bind(); s4kit.bohong.bind(); s4kit.mecha.bind();
+    s4kit.arka.bind(); s4kit.blob.bind(); s4kit.beam.bind(); s4kit.bohong.bind(); s4kit.mecha.bind();
   } else {
-    s4kit.arka.mesh.visible = false; s4kit.bohong.mesh.visible = false;
+    s4kit.arka.mesh.visible = false; s4kit.bohong.mesh.visible = false; s4kit.beam.mesh.visible = false;
     s4kit.mecha.mesh.visible = false; s4kit.blob.mesh.visible = false; s4kit.dust.visible = false;
   }
   // thin-lens focus: distance along the view axis to the shot's focus point (default: the camera's look target)
@@ -408,7 +488,7 @@ export const BridgeShort: React.FC = () => {
   const flash = !stage4On() && f >= FLASH_AT && f < FLASH_AT + 4 ? [1, 0.75, 0.45, 0.2][f - FLASH_AT] : 0;
   return (
     <AbsoluteFill style={{ background: "#cfe3f2" }}>
-      {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
+      {(stage8On() ? [{ id: 2, alpha: 1 }] : layersAt(f)).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
     </AbsoluteFill>
   );

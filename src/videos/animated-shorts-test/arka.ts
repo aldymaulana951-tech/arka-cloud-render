@@ -65,7 +65,7 @@ const beam = (p: Pen, tilt: number) => {
 };
 
 /** one Arka drawing. phase drives the run cycle; blink 0..1; beamTilt for the catch. */
-export const drawArka = (p: Pen, pose: ArkaPose, phase: number, blink: number, beamTilt = 0) => {
+export const drawArka = (p: Pen, pose: ArkaPose, phase: number, blink: number, beamTilt = 0, hideBeam = false) => {
   const expr: Expr = pose === "stand" ? "smile" : pose === "run" ? "stern" : pose === "catch" ? "pained" : pose === "alert" ? "shock" : "stern";
   if (pose === "run") {
     bodySide(p, ARKA, { mode: "march", phase, expr, blink, stomp: 1.5, stride: 1.35, seed: ARKA_SEED });
@@ -77,7 +77,24 @@ export const drawArka = (p: Pen, pose: ArkaPose, phase: number, blink: number, b
   const facing = pose === "watch" ? 1 : 0;
   bodyFront(p, ARKA, { mode, expr, blink, look, facing: facing as -1 | 0 | 1, seed: ARKA_SEED, headTilt: pose === "alert" ? -4 : 0 });
   hoodieFront(p);
-  if (pose === "catch") beam(p, beamTilt);
+  if (pose === "catch" && !hideBeam) beam(p, beamTilt);
+};
+
+/** Standalone steel I-beam card (canvas 640x160) for Stage 8 continuity: the beam is seen
+ *  falling from above, caught, lowered to the ground and left there — never pops in/out. */
+export const drawBeamCard = (p: Pen, tilt: number) => {
+  const g = p.g;
+  g.save();
+  g.translate(320, 80);
+  g.rotate(tilt);
+  const steel = "#7d8894", dark = "#59636e", lite = "#a7b2bd";
+  p.poly([[-300, -40], [300, -40], [300, -16], [-300, -16]], lite, 7);
+  p.poly([[-300, 26], [300, 26], [300, 50], [-300, 50]], dark, 7);
+  p.poly([[-300, -16], [300, -16], [300, 26], [-300, 26]], steel, 0);
+  for (let x = -260; x <= 260; x += 65) p.dot(x, 5, 7, dark);
+  p.stroke([[-300, -16], [300, -16]], 4, dark);
+  p.stroke([[-300, 26], [300, 26]], 4, INK);
+  g.restore();
 };
 
 /** "BOHONG" label + arrow only Arka can see, chosen by Aldy 2026-12-11 from
