@@ -17,7 +17,7 @@
 //   1150-1400 drone siaran terlihat terbang masuk dari atas tribun, menukik, menghantam kabel penyangga pilar
 //   1400-1500 kabel putus terlihat, pilar baja besar roboh dari asalnya di tepi jembatan
 //   1500     pilar mengenai bahu kiri Raka di jembatan gantung di atas kolam busa bertegangan
-//   1500-1630 pilar memantul seperti gabus, mendarat menempel railing/dek jembatan; Raka jatuh berguling
+//   1500-1675 pilar memantul seperti gabus, berbaring di dek belakang bebas rail/jalur Raka; Raka jatuh
 //   1630-1750 Raka akting sakit, memegangi bahu
 //   1750-2120 merangkak menyeberangi sisa jembatan + turunan menuju finis
 //   2120     Raka finis urutan 10 (9 peserta sudah finis di depannya)
@@ -438,8 +438,10 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
   for (let i = 0; i < 9; i++) {
     const x = -14 + i * 9.5;
     cylB(b, M.steel(), x, 12.4, -10.9, 0.05, 2.6);
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.0, 6, 1),
-      lam("bb_flag" + flagCols[i % 5], () => ({ color: flagCols[i % 5], side: THREE.DoubleSide })));
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.0, 0.05),
+      lam("bb_flag" + flagCols[i % 5], () => ({ color: flagCols[i % 5] })));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.0, 0.065), M.white());
+    stripe.position.set(0.48, 0, 0); fl.add(stripe);
     fl.position.set(x + 0.87, 14.45, -10.9); fl.castShadow = true;
     dyn.flags.push(fl); grp.add(fl);
   }
@@ -463,14 +465,29 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
         if (Math.abs(((x + 20) % 12)) < 0.55) continue; // aisles
         if (r() < 0.14) continue; // empty seats
         const jx = x + (r() - 0.5) * 0.3, col = cols[Math.floor(r() * cols.length)];
+        const pants = ["#2e3a52", "#3a4252", "#4a4238", "#232836"][Math.floor(r() * 4)];
+        cb.add(ballGeo(0.27), solid("crowdPants", pants),
+          new THREE.Matrix4().compose(V(jx, y + 0.16, z + 0.05), new THREE.Quaternion(), V(1.05, 0.72, 0.9)));
+        for (const sd of [-1, 1]) { // paha duduk ke depan + betis turun: penonton bervolume, bukan kartu
+          cb.add(capsule(0.085, 0.3), solid("crowdPants", pants),
+            new THREE.Matrix4().compose(V(jx + sd * 0.14, y + 0.14, z + 0.34),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2.25, 0, sd * 0.08)), V(1, 1, 1)));
+          cb.add(capsule(0.07, 0.26), solid("crowdPants", pants),
+            new THREE.Matrix4().makeTranslation(jx + sd * 0.17, y - 0.08, z + 0.52));
+          cb.add(ballGeo(0.09), solid("crowdShoe", "#33302c"),
+            new THREE.Matrix4().compose(V(jx + sd * 0.17, y - 0.3, z + 0.58), new THREE.Quaternion(), V(0.85, 0.55, 1.5)));
+        }
         cb.add(capsule(0.23, 0.34), solid("crowd", col),
           new THREE.Matrix4().makeTranslation(jx, y + 0.44, z));
         cb.add(ballGeo(0.185), solid("crowdSkin", skins[Math.floor(r() * skins.length)]),
           new THREE.Matrix4().makeTranslation(jx, y + 0.98, z));
-        if (r() < 0.17) for (const sd of [-1, 1]) // arms up cheering
+        cb.add(ballGeo(0.19), solid("crowdHair", HAIRS[Math.floor(r() * HAIRS.length)]),
+          new THREE.Matrix4().compose(V(jx, y + 1.07, z - 0.035), new THREE.Quaternion(), V(0.98, 0.72, 0.96)));
+        const cheerArm = r() < 0.17;
+        for (const sd of [-1, 1]) // lengan 3D: bersorak ke atas atau turun di sisi badan
           cb.add(capsule(0.07, 0.4), solid("crowd", col),
-            new THREE.Matrix4().compose(V(jx + sd * 0.3, y + 0.95, z),
-              new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, sd * -0.5)), V(1, 1, 1)));
+            new THREE.Matrix4().compose(V(jx + sd * 0.3, y + (cheerArm ? 0.95 : 0.5), z + 0.03),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(cheerArm ? 0 : 0.18, 0, sd * (cheerArm ? -0.5 : 0.22))), V(1, 1, 1)));
       }
     }
     cb.build(dyn.crowd, false);
@@ -592,10 +609,12 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
     box(b, M.concrete(), 23.9, 25.1, -0.1, 0.55, sd * 4.4 - 0.6, sd * 4.4 + 0.6, 1);
     box(b, M.concrete(), 48.9, 50.1, -0.1, 0.55, sd * 4.4 - 0.6, sd * 4.4 + 0.6, 1);
   }
-  // pillar base platform + hinge on the deck back edge (asal pilar terlihat jelas)
-  box(b, M.steelDark(), 41.9, 43.3, DECK_Y - 0.55, DECK_Y - 0.12, -3.75, -2.65, 0.8);
-  box(b, M.gold(), 41.9, 43.3, DECK_Y - 0.12, DECK_Y + 0.02, -3.75, -2.65, 0);
-  for (const dx of [-0.45, 0.45]) cylB(b, M.steel(), 42.6 + dx, DECK_Y + 0.02, -3.2, 0.11, 0.34);
+  // pillar base platform + hinge INSIDE the rail line (z=-2.55, rail z=-3.55):
+  // pelat pangkal pilar tidak lagi menembus rail/dek (laporan Aldy: tembus jembatan)
+  box(b, M.steelDark(), 41.9, 43.3, DECK_Y - 0.55, DECK_Y - 0.28, -3.15, -1.95, 0.8);
+  box(b, M.gold(), 41.9, 43.3, DECK_Y - 0.28, DECK_Y - 0.14, -3.15, -1.95, 0);
+  for (const dx of [-0.52, 0.52]) cylB(b, M.steel(), 42.6 + dx, DECK_Y - 0.14, -2.55, 0.09, 0.42);
+  strutB(b, M.steel(), V(42.08, DECK_Y + 0.18, -2.55), V(43.12, DECK_Y + 0.18, -2.55), 0.07); // poros engsel
   const bridgeSign = signPlane(6.4, 0.95, bannerTex("bridge", "JEMBATAN GANTUNG", "", "#1d2c4e", "#f6f3ec", "#d9a441"));
   bridgeSign.position.set(37, 7.6, -4.35); grp.add(bridgeSign);
 
@@ -761,8 +780,8 @@ const buildPillar = (): THREE.Group => {
     part(g, new THREE.BoxGeometry(0.7, 0.16, 0.66), i % 2 ? M.gold() : M.dark(), 0, y, 0); // hazard bands
     for (const sd of [-1, 1]) part(g, ballGeo(0.055), dark, sd * 0.2, y + 0.45, 0.34, 1, 1, 0.6);
   }
-  part(g, new THREE.BoxGeometry(0.95, 0.22, 0.95), dark, 0, PILLAR_LEN / 2 + 0.1, 0); // top plate
-  part(g, new THREE.BoxGeometry(0.95, 0.26, 0.95), dark, 0, -PILLAR_LEN / 2 - 0.1, 0); // base plate
+  part(g, new THREE.BoxGeometry(0.72, 0.22, 0.72), dark, 0, PILLAR_LEN / 2 + 0.1, 0); // top plate
+  part(g, new THREE.BoxGeometry(0.72, 0.26, 0.72), dark, 0, -PILLAR_LEN / 2 - 0.1, 0); // base plate
   const warn = signPlane(0.58, 1.5, textTex("pillarWarn", 128, 320, (gc) => {
     gc.fillStyle = "#f2c13a"; gc.fillRect(0, 0, 128, 320);
     gc.fillStyle = "#1d2436"; gc.font = "900 44px Arial"; gc.textAlign = "center";
@@ -930,48 +949,69 @@ const PostChain: React.FC<{ fx: Fx; on: PostToggles }> = ({ fx, on }) => {
 };
 
 // ---------- pillar / drone / camera keyframes ----------
-const PILLAR_BASE = V(42.6, DECK_Y - 0.12, -3.2);
+const PILLAR_BASE = V(42.6, DECK_Y + 0.06, -2.55); // pangkal di platform, di dalam rail
+const PILLAR_HALF = PILLAR_LEN / 2 + 0.23; // pusat -> ujung pelat pangkal/atas
 const pillarAt = (f: number): { pos: THREE.Vector3; dir: THREE.Vector3 } => {
-  // dir = arah sumbu pilar; kontak bahu Raka di f1500: titik h=6,69 dari pangkal
-  // (42,6, 1,68, -3,2) = (39,8, 3,65, 2,55) tepat di bahu kiri Raka
-  // (x39,9, dek y1,68 + bahu ~1,96, z lane terkompresi 2,26 + offset bahu kiri)
-  const fallDir = (theta: number) => V(-0.438 * Math.sin(theta), Math.cos(theta), 0.899 * Math.sin(theta)).normalize();
+  // Kontak bahu Raka f1500: sumbu pilar lewat tepat di atas bahu kiri Raka
+  // (39,77, ~3,95, 2,61); pangkal terangkat lepas engsel agar sudut pelat
+  // pangkal tidak menggali dek/platform, ujung atas jauh di atas rail depan.
+  const fallDir = (theta: number) => V(-0.452 * Math.sin(theta), Math.cos(theta), 0.892 * Math.sin(theta)).normalize();
   if (f < 1400) {
     const sway = Math.sin(f / 47) * 0.004;
     const dir = V(sway, 1, 0).normalize();
-    return { pos: PILLAR_BASE.clone().addScaledVector(dir, PILLAR_LEN / 2), dir };
+    return { pos: PILLAR_BASE.clone().addScaledVector(dir, PILLAR_HALF), dir };
   }
-  if (f < 1500) { // roboh makin cepat setelah kabel putus
-    const theta = 1.27 * (seg(f, 1400, 1500) ** 1.7);
+  if (f < 1500) { // roboh; pangkal terangkat+geser masuk, bebas dek/rail
+    const u = seg(f, 1400, 1500);
+    const theta = 1.265 * (u ** 1.7);
     const dir = fallDir(theta);
-    return { pos: PILLAR_BASE.clone().addScaledVector(dir, PILLAR_LEN / 2), dir };
+    const pivot = V(mixN(42.6, 42.2, u), mixN(DECK_Y + 0.06, 2.25, Math.sqrt(u)), mixN(-2.55, -2.2, Math.sqrt(u)));
+    return { pos: pivot.addScaledVector(dir, PILLAR_HALF), dir };
   }
+  // Memantul seperti gabus ke arah tepi belakang, lalu berbaring memanjang
+  // di dek belakang (z~-2,45): bebas rail, bebas jalur merangkak Raka (z~2,26).
   const keys: { f: number; pos: THREE.Vector3; dir: THREE.Vector3 }[] = [
-    { f: 1500, pos: PILLAR_BASE.clone().addScaledVector(fallDir(1.27), PILLAR_LEN / 2), dir: fallDir(1.27) },
-    { f: 1540, pos: V(42.1, 4.7, 1.7), dir: V(-0.34, 0.82, 0.45).normalize() }, // memantul seperti gabus, rotasi landai
-    { f: 1590, pos: V(43.5, 3.4, 2.75), dir: V(0.38, 0.52, 0.42).normalize() },
-    { f: 1635, pos: V(43.8, 2.38, 3.0), dir: V(0.88, 0.17, 0.28).normalize() }, // mendarat menempel railing/dek
-    { f: 1675, pos: V(43.8, 2.28, 3.0), dir: V(0.88, 0.14, 0.28).normalize() },
-    { f: 2550, pos: V(43.8, 2.28, 3.0), dir: V(0.88, 0.14, 0.28).normalize() },
+    { f: 1500, pos: V(40.38, 3.52, 1.40), dir: V(-0.430, 0.301, 0.851).normalize() },
+    { f: 1545, pos: V(41.30, 5.45, 0.55), dir: V(-0.15, 0.83, 0.53).normalize() },
+    { f: 1590, pos: V(41.20, 4.95, -1.35), dir: V(0.73, 0.68, -0.08).normalize() },
+    { f: 1635, pos: V(40.85, 3.05, -2.15), dir: V(0.98, 0.20, -0.02).normalize() },
+    { f: 1675, pos: V(40.70, 2.16, -2.45), dir: V(0.995, 0.012, 0.045).normalize() },
+    { f: 2550, pos: V(40.70, 2.16, -2.45), dir: V(0.995, 0.012, 0.045).normalize() },
   ];
   let i = 0;
   while (i < keys.length - 2 && f > keys[i + 1].f) i++;
   const a = keys[i], b = keys[i + 1], u = seg(f, a.f, b.f);
   const pos = a.pos.clone().lerp(b.pos, u);
-  if (i === 0) pos.y += Math.sin(Math.PI * u) * 0.3; // busur pantulan rendah
-  return { pos, dir: a.dir.clone().lerp(b.dir, u).normalize() };
+  const dir = a.dir.clone().lerp(b.dir, u).normalize();
+  // Penjaga collision: angkat pusat secukupnya agar seluruh sumbu pilar
+  // (sampel tiap ~0,5 m + radius penampang 0,38) tidak menembus dek/rail.
+  let lift = 0;
+  const clear = 0.36 + 0.28 * Math.abs(dir.y); // sudut pelat saat pilar tegak-miring
+  for (let sOff = -PILLAR_HALF; sOff <= PILLAR_HALF + 0.01; sOff += 0.42) {
+    const px = pos.x + dir.x * sOff, py = pos.y + dir.y * sOff, pz = pos.z + dir.z * sOff;
+    if (px > 28.5 && px < 45.5 && Math.abs(pz) < 3.6)
+      lift = Math.max(lift, groundYAt(px) + clear - py);
+    if (px > 28.5 && px < 45.5 && Math.abs(Math.abs(pz) - 3.55) < 0.42)
+      lift = Math.max(lift, groundYAt(px) + 0.95 + clear - py);
+  }
+  pos.y += Math.max(0, lift);
+  return { pos, dir };
 };
-const DRONE_X: Key[] = [[0, 8], [600, 16], [1000, 24], [1200, 30], [1330, 36], [1400, 43.8], [1460, 45.2], [1540, 46.3], [1600, 46.5], [2550, 46.5]];
-const DRONE_Y: Key[] = [[0, 10.8], [600, 10.4], [1000, 10], [1200, 9.7], [1330, 9.45], [1400, 9.12], [1460, 7.2], [1540, 2.2], [1600, 0.12], [2550, 0.12]];
-const DRONE_Z: Key[] = [[0, -15], [600, -14], [1000, -12], [1200, -9], [1330, -6], [1400, -3.5], [1460, -2.2], [1540, -0.6], [1600, 0.1], [2550, 0.1]];
+// Drone menghantam kabel penyangga dari belakang (tepi rotor menyentuh kabel
+// di ~(43,68, 10,08, -3,27)), terpental ke timur di ATAS menara jembatan,
+// lalu jatuh mendarat di tanah bebas di timur kolam: tidak menembus
+// dek/rail/kabel/menara/kolam.
+const DRONE_X: Key[] = [[0, 8], [600, 16], [1000, 24], [1200, 30], [1330, 37], [1400, 43.12], [1440, 43.6], [1500, 46.8], [1560, 49.6], [1620, 50.6], [1660, 50.8], [2550, 50.8]];
+const DRONE_Y: Key[] = [[0, 10.8], [600, 10.4], [1000, 10], [1200, 9.9], [1330, 10.15], [1400, 10.36], [1440, 10.9], [1500, 11.0], [1560, 7.5], [1620, 2.6], [1660, 1.15], [2550, 1.15]];
+const DRONE_Z: Key[] = [[0, -15], [600, -14], [1000, -12], [1200, -8], [1330, -6.2], [1400, -4.38], [1440, -4.8], [1500, -4.6], [1560, -4.2], [1620, -3.9], [1660, -3.8], [2550, -3.8]];
 const CAM_KEYS: { f: number; pos: THREE.Vector3; look: THREE.Vector3 }[] = [
   { f: 0, pos: V(4, 6, 24), look: V(-3, 2.6, -2) },
   { f: 210, pos: V(5.5, 4.8, 19), look: V(-1, 1.9, -0.3) },
   { f: 600, pos: V(5, 4.2, 17.5), look: V(-0.6, 1.9, -0.2) },
   { f: 900, pos: V(16, 4.4, 18), look: V(10.5, 2, -0.3) },
   { f: 1200, pos: V(27, 4.8, 17.5), look: V(21.5, 2.2, -0.3) },
-  { f: 1310, pos: V(36, 6, 22), look: V(31, 3.2, -0.8) },
-  { f: 1400, pos: V(41, 6.8, 20), look: V(41, 4, -1) },
+  { f: 1310, pos: V(36, 6.6, 22), look: V(31, 3.9, -0.8) },
+  { f: 1400, pos: V(41, 7.6, 20.5), look: V(41.5, 5.0, -1) },
   { f: 1500, pos: V(45.5, 5.0, 15.5), look: V(40.2, 2.9, 0) },
   { f: 1650, pos: V(46.5, 4.5, 17.5), look: V(41.8, 1.9, 0) },
   { f: 1950, pos: V(52, 4.3, 17.5), look: V(47.5, 1.7, 0) },
@@ -1012,7 +1052,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     const confCols = ["#c2453a", "#d9a441", "#1f6f6b", "#3a7ab6", "#d96a8c"];
     const rc = rng(31337);
     for (let i = 0; i < 90; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.11),
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.018),
         lam("bb_conf" + confCols[i % 5], () => ({ color: confCols[i % 5], side: THREE.DoubleSide })));
       m.layers.set(NOINK); root.add(m);
       confetti.push({ m, seed: [rc(), rc(), rc(), rc()] });
@@ -1046,14 +1086,19 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     sun.shadow.radius = 5;
     const hemi = new THREE.HemisphereLight("#dcecff", "#b49a78", 0.55);
     root.add(sun, sun.target, hemi);
-    const clouds: THREE.Mesh[] = [];
+    const clouds: THREE.Group[] = [];
     const dayMaps = [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud));
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({ map: dayMaps[i % 4], color: new THREE.Color(1.08, 1.08, 1.08), transparent: true, depthWrite: false, fog: false }));
-      const w = 62 + (i % 4) * 16;
+    const cloudMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.04, 1.06, 1.1), transparent: true, opacity: 0.92, depthWrite: false, fog: false });
+    for (let i = 0; i < 9; i++) { // awan = gumpalan bola pipih 3D, bukan billboard datar
+      const m = new THREE.Group();
+      const w = 34 + (i % 4) * 9;
+      for (let k = 0; k < 6; k++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), cloudMat);
+        puff.position.set((k - 2.5) * w * 0.24, Math.sin(k * 1.7 + i) * w * 0.05, (k % 3 - 1) * w * 0.1);
+        puff.scale.set(w * (0.34 - Math.abs(k - 2.5) * 0.035), w * 0.13, w * 0.2);
+        puff.layers.set(NOINK); m.add(puff);
+      }
       m.position.set(-30 + i * 18, 42 + (i % 4) * 13, -190 - (i % 3) * 40);
-      m.scale.set(w, w / 2, 1); m.layers.set(NOINK);
       clouds.push(m); root.add(m);
     }
     return { root, dyn, cast, drone, drone2, droneBlob, pillar, pillarBlob, cableA, cableB,
@@ -1114,10 +1159,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 50; sc.far = 140; sc.updateProjectionMatrix();
   rig.sun.shadow.bias = P.bias; rig.sun.shadow.normalBias = P.normalBias * 2;
   rig.hemi.color.set(P.sky); rig.hemi.groundColor.set(P.ground); rig.hemi.intensity = P.hemiI;
-  rig.clouds.forEach((m, i) => {
-    (m.material as THREE.MeshBasicMaterial).map = rig.dayMaps[i % 4];
-    m.rotation.set(0, 0, 0); // orientasi tetap menghadap kamera awal, tidak berputar mengikuti kamera
-  });
+  rig.clouds.forEach((m) => { m.rotation.set(0, 0, 0); }); // awan 3D orientasi tetap
   gradeFor(fx.grade, "day");
   fx.lens.focus = cam.position.distanceTo(look); fx.lens.cInf = 0.55;
   fx.grain.seed = frame;
@@ -1129,7 +1171,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   const sway = (f > 1400 ? 0.014 * Math.sin((f - 1400) / 6) * Math.exp(-(f - 1400) / 170) : 0)
     + (f > 1635 ? 0.008 * Math.sin((f - 1635) / 5) * Math.exp(-(f - 1635) / 90) : 0);
   dyn.deck.rotation.x = sway;
-  const deckLift = (x: number, z: number) => (x > 28 && x < 46 ? z * sway : 0);
+  const deckLift = (x: number, z: number) => (x > 28 && x < 46 ? -z * sway : 0); // rotasi.x dek: y -= z*sway
 
   // --- Raka ---
   const rx = keyBlend(RAKA_X, f, 0.35);
@@ -1138,9 +1180,9 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   const rp = rakaPoseAt(f, rx);
   const rGround = groundYAt(rx) + deckLift(rx, rz);
   applyPose(cast.raka, rp.pose, blink, rp.pain);
-  cast.raka.group.position.set(rx, rGround - 0.03 + rp.airY, rz);
+  cast.raka.group.position.set(rx, rGround + 0.02 + rp.airY, rz); // sol tepat di dek, tidak tembus
   cast.raka.group.rotation.y = rp.yaw;
-  cast.rakaBlob.position.set(rx, rGround + 0.085, rz + 0.05);
+  cast.rakaBlob.position.set(rx, rGround + 0.035, rz + 0.05);
   const rBs = Math.max(0.5, 1 - rp.airY * 0.3);
   cast.rakaBlob.scale.set(1.5 * rBs, 1, 0.85 * rBs);
 
@@ -1165,9 +1207,9 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
       if (f > 1400 && f < 1700 && x > 29 && x < 46) pose.headY = -0.65; // menoleh ke insiden pilar
     }
     applyPose(rn.rig, pose, (amb + Math.floor(rn.seed)) % 127 < 4 ? 1 : 0);
-    rn.rig.group.position.set(x, gY - 0.03 + jumpY, z);
+    rn.rig.group.position.set(x, gY + 0.02 + jumpY, z); // sol tepat di dek/tanah
     rn.rig.group.rotation.y = yaw;
-    rn.blob.position.set(x, gY + 0.085, z + 0.05);
+    rn.blob.position.set(x, gY + 0.035, z + 0.05);
     const bs = Math.max(0.5, 1 - jumpY * 0.3);
     rn.blob.scale.set(1.6 * bs, 1, 0.9 * bs);
   }
@@ -1216,17 +1258,19 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     rig.drone.group.position.set(dx, dy, dz);
     if (f < 1400) {
       rig.drone.group.rotation.set(0.12 * seg(f, 1200, 1400), Math.atan2(-(dz2 - dz), Math.max(0.01, dx2 - dx)), -0.18 * seg(f, 1200, 1400));
-    } else if (f < 1600) { // tumbling setelah tabrakan
-      const u = seg(f, 1400, 1600);
-      rig.drone.group.rotation.set(0.12 + u * 0.55, 0.6 + u * 0.5, -0.18 + u * 0.65); // jatuh miring terkendali, bukan tumbling berputar
+    } else if (f < 1660) { // terpental lalu jatuh miring terkendali, bukan tumbling berputar
+      const u = seg(f, 1400, 1660);
+      rig.drone.group.rotation.set(0.12 + u * 0.55, 0.6 + u * 0.5, -0.18 + u * 0.65);
     } else {
-      rig.drone.group.rotation.set(0.67, 1.1, 0.47); // terbenam miring di busa, orientasi akhir = akhir jatuh (tanpa lompat rotasi)
+      rig.drone.group.rotation.set(0.67, 1.1, 0.47); // mendarat miring di tanah, orientasi akhir = akhir jatuh
     }
-    const spin = f < 1600 ? amb * 2.4 : 1600 * 2.4 + (1 - Math.exp(-(amb - 1600) / 45)) * 95;
+    const spin = f < 1660 ? amb * 2.4 : 1660 * 2.4 + (1 - Math.exp(-(amb - 1660) / 45)) * 95;
     rig.drone.rotors.forEach((r, i) => { r.rotation.y = spin * (i % 2 ? -1 : 1); });
     const eyeK = f < 1400 ? 1 : f < 1750 ? (Math.sin(f / 3) > 0 ? 0.9 : 0.15) : 0.04;
     rig.drone.eyeMat.color.setRGB(3.0 * eyeK, 0.4 * eyeK, 0.35 * eyeK);
-    rig.droneBlob.position.set(dx, Math.max(0.09, groundYAt(dx) + 0.09), dz + 0.1);
+    const droneSurf = dx > 26.5 && dx < 47.5 && Math.abs(dz) > 3.6 ? 0.14
+      : dx > 26 && dx < 48 && Math.abs(dz) <= 3.6 ? groundYAt(dx) : 0;
+    rig.droneBlob.position.set(dx, droneSurf + 0.04, dz + 0.1);
     const dBs = Math.max(0.35, 1 - dy * 0.07);
     rig.droneBlob.scale.set(1.5 * dBs, 1, 1.1 * dBs);
     rig.droneBlob.visible = dy < 12;
@@ -1251,12 +1295,13 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
       const m = new THREE.Matrix4().makeBasis(xA, yA, zA);
       rig.pillar.quaternion.setFromRotationMatrix(m);
     }
-    rig.pillarBlob.position.set(pos.x, Math.max(0.09, groundYAt(pos.x) + 0.09), pos.z + 0.1);
+    const blobSurf = pos.x > 28.5 && pos.x < 45.5 && Math.abs(pos.z) < 3.6 ? groundYAt(pos.x) : 0;
+    rig.pillarBlob.position.set(pos.x, blobSurf + 0.04, pos.z);
     const horiz = Math.sqrt(Math.max(0, 1 - dir.y * dir.y));
-    rig.pillarBlob.scale.set(1.2 + horiz * 3.4, 1, 0.9 + horiz * 1.2);
-    rig.pillarBlob.rotation.z = Math.atan2(dir.z, dir.x) * horiz;
+    rig.pillarBlob.scale.set(1.2 + horiz * 5.2, 1, 0.9 + horiz * 0.5);
+    rig.pillarBlob.rotation.y = -Math.atan2(dir.z, dir.x) * horiz;
     const towerTop = V(45, 9.9, -3.85);
-    const pillarTop = pos.clone().addScaledVector(dir, PILLAR_LEN / 2 + 0.15);
+    const pillarTop = pos.clone().addScaledVector(dir, PILLAR_HALF);
     const mid = towerTop.clone().lerp(pillarTop, 0.5);
     let endA = mid, endB = mid;
     if (f >= 1400) { // kabel putus: dua ujung jatuh berayun, terlihat jalurnya
@@ -1319,7 +1364,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
       m.rotation.set(t * 1.6 + seed[0] * 7, t * 1.1 + seed[1] * 7, seed[2] * 7); // flutter pelan, bukan berputar liar
     });
     // sparks: drone menghantam kabel + pilar mengenai bahu
-    const sparkBursts = [{ f0: 1400, o: V(43.8, 9.12, -3.5) }, { f0: 1500, o: V(39.85, 3.68, 2.55) }];
+    const sparkBursts = [{ f0: 1400, o: V(43.68, 10.08, -3.27) }, { f0: 1500, o: V(39.85, 3.68, 2.55) }];
     rig.sparks.forEach(({ m, seed }, i) => {
       const burst = sparkBursts[i % 2], t = (f - burst.f0) / 30;
       m.visible = t >= 0 && t < 1.1;
