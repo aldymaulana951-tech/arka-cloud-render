@@ -133,6 +133,53 @@ const buildDamar = (): DamarRig => {
   return { group, hips, torso, head, armL, armR, legL, legR, eyes, brows, mouthO, mouthGrin, wrench };
 };
 
+
+// ---------- operator (duduk di konsol, headset; menjawab "Siap.") ----------
+type OperatorRig = { group: THREE.Group; head: THREE.Group; mouth: THREE.Mesh;
+  armL: Limb; armR: Limb };
+const buildOperator = (): OperatorRig => {
+  const group = new THREE.Group();
+  const uniform = lam("#1d2c4e"), uniformDark = lam("#141f38"), skin = lam("#c98a5e"),
+    hair = lam("#17141c"), pants = lam("#232936"), accent = lam("#39d8a8");
+  const hips = new THREE.Group(); hips.position.y = 0.88; group.add(hips);
+  part(hips, ball(0.38), pants, 0, 0, 0, 1.02, 0.7, 0.82);
+  for (const sd of [-1, 1]) { // paha duduk ke depan, betis turun, sepatu di lantai
+    const thigh = part(hips, capsule(0.15, 0.34), pants, sd * 0.2, -0.06, 0.3);
+    thigh.rotation.x = Math.PI / 2.15;
+    part(hips, capsule(0.115, 0.34), pants, sd * 0.22, -0.48, 0.56);
+    part(hips, new THREE.BoxGeometry(0.24, 0.13, 0.46), lam("#2b2119"), sd * 0.22, -0.8, 0.66);
+  }
+  const torso = new THREE.Group(); torso.position.y = 0.08; hips.add(torso);
+  part(torso, capsule(0.4, 0.5), uniform, 0, 0.44, 0, 1.05, 1, 0.8);
+  box(torso, accent, 0.62, 0.08, 0.05, 0, 0.66, 0.34); // strip dada operator
+  box(torso, lam("#f2ead2"), 0.18, 0.24, 0.04, -0.27, 0.44, 0.35); // ID badge
+  const mkArm = (side: number): Limb => {
+    const root = new THREE.Group(); root.position.set(side * 0.48, 0.78, 0); torso.add(root);
+    part(root, ball(0.19), uniform, 0, 0, 0);
+    part(root, capsule(0.13, 0.3), uniform, 0, -0.27, 0);
+    const joint = new THREE.Group(); joint.position.y = -0.54; root.add(joint);
+    part(joint, capsule(0.105, 0.28), uniformDark, 0, -0.23, 0);
+    part(joint, ball(0.125), skin, 0, -0.52, 0, 0.9, 1.05, 0.9);
+    return { root, joint };
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+  const head = new THREE.Group(); head.position.y = 1.04; torso.add(head);
+  part(head, new THREE.CylinderGeometry(0.13, 0.15, 0.24, 12), skin, 0, -0.12, 0);
+  part(head, ball(0.4), skin, 0, 0.21, 0, 0.94, 1.02, 0.92);
+  part(head, ball(0.42), hair, 0, 0.36, -0.05, 0.98, 0.74, 0.96);
+  for (const sd of [-1, 1]) {
+    part(head, ball(0.045), lam("#17141c"), sd * 0.14, 0.23, 0.355, 1, 1.25, 0.6);
+    const cup = part(head, ball(0.13), lam("#232836"), sd * 0.39, 0.2, 0, 0.55, 0.95, 0.85); // headset
+    cup.castShadow = false;
+  }
+  part(head, ball(0.05), skin, 0, 0.12, 0.38, 0.8, 1, 0.8);
+  const mouth = box(head, lam("#8a4a3a"), 0.15, 0.028, 0.03, 0, -0.03, 0.365);
+  const boom = cyl(head, lam("#232836"), 0.02, 0.5, 0.3, 0.0, 0.3);
+  boom.rotation.set(-0.55, 0, 1.1);
+  group.scale.setScalar(0.9);
+  return { group, head, mouth, armL, armR };
+};
+
 // ---------- miniature assembled mecha (desk/shelf dressing, dozens) ----------
 const MINI_ACCENTS = ["#e07b2a", "#2f9aa8", "#c2453a", "#e8c13a", "#7a5fd0", "#4c9a37"];
 const buildMiniMecha = (accentCol: string, variant: number): THREE.Group => {
@@ -302,6 +349,21 @@ const buildRoom = (): RoomRig => {
       leds.push({ m, base: new THREE.Color(col), seed: r * 4 + c + (sx > 0 ? 40 : 0) });
     }
   }
+  { // monitor siaran langsung: sumber suara Bung Adi jelas di kartu akhir
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
+    const g = cv.getContext("2d")!;
+    g.fillStyle = "#0c1626"; g.fillRect(0, 0, 512, 256);
+    g.fillStyle = "#c2453a"; g.fillRect(0, 0, 512, 62);
+    g.fillStyle = "#fff"; g.font = "900 40px Arial"; g.textAlign = "center";
+    g.fillText("● SIARAN LANGSUNG", 256, 46);
+    g.font = "900 58px Arial"; g.fillText("BUNG ADI", 256, 140);
+    g.fillStyle = "#ffd28a"; g.font = "700 38px Arial";
+    g.fillText("KOMENTATOR AEGIS", 256, 198);
+    const tex = new THREE.CanvasTexture(cv);
+    const bm = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.13),
+      new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+    bm.position.set(5.9, 5.55, -7.58); group.add(bm);
+  }
   // replay ground line + mini Raka + falling pillar (3D, just in front of screen)
   const replayZ = -7.34;
   box(group, bas("#3fa8d8"), 3.1, 0.045, 0.05, -0.8, 3.05, replayZ).castShadow = false;
@@ -411,7 +473,7 @@ const buildRoom = (): RoomRig => {
   // mini mecha on the main console too (right end, clear of Damar)
   for (let i = 0; i < 5; i++) {
     const mini = buildMiniMecha(MINI_ACCENTS[(i + 3) % 6], i + 7);
-    mini.position.set(0.45 + i * 0.46, 1.27, -4.42);
+    mini.position.set(3.35 + i * 0.5, 1.14, -1.78); // di workbench, tidak menghalangi wajah operator
     mini.rotation.y = 0.25 - i * 0.12; mini.scale.setScalar(0.98);
     group.add(mini);
   }
@@ -501,13 +563,36 @@ const buildRoom = (): RoomRig => {
 const DAMAR_KEYS: [number, number, number][] = [ // [frame, x, z]
   [2250, -0.35, 11.6], [2450, -0.9, 6.2], [2650, -1.9, -3.05], [3599, -1.9, -3.05],
 ];
-const CAM_KEYS: [number, THREE.Vector3, THREE.Vector3, number][] = [ // [frame, pos, look, fov]
-  [2250, V(1.1, 3.8, 18.4), V(-0.3, 2.7, -2), 47],
-  [2550, V(1.9, 3.6, 11.2), V(-0.8, 2.95, -3.4), 44],
-  [2800, V(2.2, 3.5, 6.4), V(-0.6, 3.0, -3.7), 42],
-  [3220, V(2.1, 3.4, 4.7), V(-0.55, 3.05, -3.85), 42],
-  [3599, V(1.9, 3.25, 3.8), V(-0.6, 3.05, -3.9), 42],
+// Kamera multi-sudut: depan Damar saat bicara (dolly mundur dari koridor,
+// close-up depan di konsol), depan operator saat "Siap.", over-shoulder ke
+// monitor/grafik saat mempelajari replay, wide ruangan di kartu akhir.
+// Perpindahan meluncur halus mengikuti pergantian pembicara.
+type CamShot = { f: number; pos: (d: { x: number; z: number }) => THREE.Vector3;
+  look: (d: { x: number; z: number }) => THREE.Vector3; fov: number };
+const fixedCam = (f: number, pos: THREE.Vector3, look: THREE.Vector3, fov = 42): CamShot =>
+  ({ f, pos: () => pos.clone(), look: () => look.clone(), fov });
+const damarFront = (f: number, dx: number, dz: number, h = 2.6, lookH = 2.3, fov = 40): CamShot =>
+  ({ f, pos: (d) => V(d.x + dx, h, d.z + dz), look: (d) => V(d.x, lookH, d.z), fov });
+const CAM_SHOTS: CamShot[] = [
+  damarFront(2375, 0.9, -6.2, 2.85, 2.35, 44), // depan Damar masuk pintu
+  damarFront(2450, 1.3, -5.4, 2.7, 2.3), // dolly mundur, Damar bicara sambil jalan
+  damarFront(2552, 2.3, -4.4, 2.6, 2.3),
+  fixedCam(2566, V(2.25, 2.3, -7.0), V(2.25, 1.7, -3.55), 42), // tepat di depan operator: "Siap."
+  fixedCam(2582, V(2.25, 2.3, -7.0), V(2.25, 1.7, -3.55), 42),
+  fixedCam(2605, V(-0.2, 2.6, -6.8), V(-1.9, 2.35, -3.05), 40), // depan Damar di konsol
+  fixedCam(2733, V(-0.5, 2.55, -6.2), V(-1.9, 2.35, -3.05), 40),
+  fixedCam(2800, V(-3.5, 3.15, 0.9), V(0.2, 3.7, -7.3), 44), // over-shoulder ke replay + grafik
+  fixedCam(2910, V(-3.3, 3.05, 0.2), V(0.2, 3.7, -7.3), 44),
+  fixedCam(2975, V(-0.2, 2.6, -6.8), V(-1.9, 2.35, -3.05), 40), // kembali depan Damar
+  fixedCam(3139, V(-0.45, 2.55, -6.3), V(-1.9, 2.35, -3.05), 40),
+  fixedCam(3205, V(-0.85, 2.55, -6.7), V(-1.9, 2.3, -3.05), 40), // close-up seringai
+  fixedCam(3450, V(-0.95, 2.5, -6.35), V(-1.9, 2.3, -3.05), 40),
+  fixedCam(3510, V(4.7, 3.9, 4.7), V(-0.4, 2.4, -4.2), 47), // wide: Damar + operator + monitor siaran
+  fixedCam(3599, V(4.2, 3.7, 4.1), V(-0.4, 2.4, -4.2), 47),
 ];
+const DAMAR_TALK: [number, number][] = [[2430, 2552], [2586, 2733], [2778, 2946], [2982, 3139], [3174, 3311], [3330, 3450]];
+const talkPulseC = (f: number, ranges: [number, number][]) =>
+  ranges.some(([a, b]) => f >= a && f <= b) ? 0.55 + 0.45 * Math.sin(f * 1.65) : 0;
 const keyLerp = <T,>(keys: [number, ...T[]][], f: number) => {
   let i = 0;
   while (i < keys.length - 2 && f > keys[i + 1][0]) i++;
@@ -559,9 +644,13 @@ const Inner: React.FC<{ frame: number }> = ({ frame }) => {
     const room = buildRoom();
     const damar = buildDamar();
     room.group.add(damar.group);
-    return { room, damar };
+    const operator = buildOperator();
+    operator.group.position.set(2.25, 0.02, -3.55);
+    operator.group.rotation.y = Math.PI; // menghadap konsol/monitor
+    room.group.add(operator.group);
+    return { room, damar, operator };
   }, []);
-  const { room, damar } = rig;
+  const { room, damar, operator } = rig;
   scene.background = new THREE.Color("#05080f");
   scene.fog = null;
 
@@ -626,7 +715,7 @@ const Inner: React.FC<{ frame: number }> = ({ frame }) => {
   damar.head.rotation.x = -0.34 * (surprise + study) - 0.2 * grin + 0.05 * walkAmt
     + grin * 0.07 * Math.sin((f - 3400) / 16);
   damar.head.rotation.z = 0.14 * surprise + study * 0.1 * Math.sin(f / 11);
-  damar.head.rotation.y = -0.22 * surprise - 0.38 * grin;
+  damar.head.rotation.y = -0.22 * surprise - 0.15 * grin; // wajah tetap terlihat dari shot depan
   // expression: wide eyes + O mouth -> narrowed grin with teeth
   const blink = (f % 137) < 4 && surprise < 0.5 ? 0.12 : 1;
   for (const e of damar.eyes) e.scale.set(1 + 0.35 * surprise, (1.3 + 0.55 * surprise - 0.45 * grin) * blink, 0.6);
@@ -638,7 +727,8 @@ const Inner: React.FC<{ frame: number }> = ({ frame }) => {
   const oScale = Math.max(0.001, surprise * (1 - grin));
   damar.mouthO.scale.set(oScale, oScale * 1.25, oScale);
   damar.mouthO.visible = oScale > 0.03;
-  const gScale = Math.max(0.001, grin);
+  const damarTalk = talkPulseC(f, DAMAR_TALK);
+  const gScale = Math.max(0.001, grin) * (1 + damarTalk * 0.35);
   damar.mouthGrin.scale.set(gScale, gScale, gScale);
   damar.mouthGrin.visible = grin > 0.03;
   // arms: walk swing (wrench in right hand); left hand plants on console edge;
@@ -654,13 +744,31 @@ const Inner: React.FC<{ frame: number }> = ({ frame }) => {
   damar.armR.joint.rotation.x = mix(-0.25, -0.7, walkAmt);
   damar.wrench.rotation.x = 0.5 - 0.9 * point + 0.4 * tap;
 
-  // ----- camera: corridor -> through doorway -> slow push/orbit inside -----
-  const { i, u } = keyLerp(CAM_KEYS, f);
+  // ----- operator: mengetik, menoleh ke Damar, mengangguk saat "Siap." -----
+  {
+    const typing = 0.5 + 0.5 * Math.sin(f / 6);
+    operator.armL.root.rotation.set(-0.85 + typing * 0.07, 0, 0.22);
+    operator.armR.root.rotation.set(-0.85 + (1 - typing) * 0.07, 0, -0.22);
+    operator.armL.joint.rotation.x = -0.55;
+    operator.armR.joint.rotation.x = -0.55;
+    const lookDamar = smoother(seg(f, 2500, 2560)) * (1 - smoother(seg(f, 2620, 2720)));
+    operator.head.rotation.y = 0.45 * lookDamar; // menoleh ke Damar (kiri operator)
+    const nod = f >= 2556 && f <= 2596 ? Math.sin((f - 2556) / 40 * Math.PI * 2) * 0.16 : 0;
+    operator.head.rotation.x = 0.14 * (1 - lookDamar) + nod;
+    const opTalk = f >= 2560 && f <= 2575 ? 0.55 + 0.45 * Math.sin(f * 1.65) : 0;
+    operator.mouth.scale.y = 1 + opTalk * 2.2;
+  }
+
+  // ----- camera multi-sudut mengikuti pembicara -----
+  let ci = 0;
+  while (ci < CAM_SHOTS.length - 2 && f > CAM_SHOTS[ci + 1].f) ci++;
+  const shotA = CAM_SHOTS[ci], shotB = CAM_SHOTS[ci + 1];
+  const cu = smoother(seg(f, shotA.f, shotB.f));
   const cam = camera as THREE.PerspectiveCamera;
-  cam.position.copy(CAM_KEYS[i][1]).lerp(CAM_KEYS[i + 1][1], u);
-  const look = CAM_KEYS[i][2].clone().lerp(CAM_KEYS[i + 1][2], u);
+  cam.position.copy(shotA.pos(d).lerp(shotB.pos(d), cu));
+  const look = shotA.look(d).lerp(shotB.look(d), cu);
   cam.up.set(0, 1, 0); cam.lookAt(look);
-  cam.fov = mix(CAM_KEYS[i][3], CAM_KEYS[i + 1][3], u);
+  cam.fov = mix(shotA.fov, shotB.fov, cu);
   cam.near = 0.5; cam.far = 90; // tight depth range: floor precision, no flicker
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   return <primitive object={room.group} dispose={null} />;

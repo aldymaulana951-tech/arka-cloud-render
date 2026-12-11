@@ -71,9 +71,9 @@ const groundYAt = (x: number): number => {
 /** lanes compress toward the centre while crossing the bridge */
 const laneZ = (z: number, x: number): number => {
   const bf = smoother(seg(x, 24, 29)) * (1 - smoother(seg(x, 45, 50)));
-  return z * (1 - 0.42 * bf);
+  return z * (1 - 0.2 * bf); // kompresi ringan: badan peserta tidak saling menembus di jembatan
 };
-const HURDLES = [9, 15, 21];
+const HURDLES = [7, 15, 23]; // rintangan dibentangkan: jarak 8 m, segmen lari bebas jelas antar-rintangan
 const hurdleJumpY = (x: number): number => {
   let y = 0;
   for (const hx of HURDLES) { const d = (x - hx) / 1.15; y = Math.max(y, 0.95 * Math.exp(-d * d)); }
@@ -353,6 +353,7 @@ type Dyn = {
   crowd: THREE.Group; flags: THREE.Mesh[]; deck: THREE.Group; shutter: THREE.Mesh;
   startLights: THREE.MeshBasicMaterial[]; arcs: THREE.Group[]; anomalyMat: THREE.MeshBasicMaterial;
   corridorLights: THREE.MeshBasicMaterial[]; gateLight: THREE.MeshBasicMaterial;
+  speedLines: THREE.LineSegments; dust: THREE.Mesh[]; debris: THREE.Mesh[]; posBoard: THREE.Mesh;
 };
 const bannerTex = (key: string, main: string, sub: string, bg = "#1d2c4e", fg = "#f6f3ec", accent = "#d9a441") =>
   textTex(key, 1024, 192, (g) => {
@@ -377,7 +378,8 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
   const grp = new THREE.Group(), b = new Batch();
   const dyn: Dyn = { crowd: new THREE.Group(), flags: [], deck: new THREE.Group(),
     shutter: new THREE.Mesh(), startLights: [], arcs: [],
-    anomalyMat: glowMat(0.4, 0.05, 0.05), corridorLights: [], gateLight: glowMat(0.2, 1.6, 0.4) };
+    anomalyMat: glowMat(0.4, 0.05, 0.05), corridorLights: [], gateLight: glowMat(0.2, 1.6, 0.4),
+    speedLines: new THREE.LineSegments(), dust: [], debris: [], posBoard: new THREE.Mesh() };
 
   // --- ground layers, non-overlapping territories, safe height gaps (anti flicker) ---
   groundQuad(b, M.apron(), -22, 26.5, -9.5, 9.5, -0.06, 5);
@@ -423,7 +425,7 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
     box(b, M.steelDark(), x - 3.4, x + 3.4, 7.2, 7.5, -16.6, -13.4, 1);
     box(b, M.navy(), x - 3.4, x + 3.4, 10.1, 10.45, -16.6, -13.4, 1);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.5, 0.08),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.65, 0.85), transparent: true, opacity: 0.4, fog: false }));
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.65, 0.85), transparent: true, opacity: 0.13, fog: false }));
     glass.position.set(x, 8.8, -13.45); glass.layers.set(NOINK); grp.add(glass);
     const s = signPlane(5.6, 0.8, bannerTex("booth" + label, label, "", "#f6f3ec", "#1d2c4e", "#d9a441"));
     s.position.set(x, 10.75, -13.4); grp.add(s);
@@ -492,6 +494,29 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
     }
     cb.build(dyn.crowd, false);
     grp.add(dyn.crowd);
+    { // gaya referensi (orisinal): speed line, debu kaki, serpihan kontak, papan posisi
+      const pts: number[] = [], rr = rng(4242);
+      for (let i = 0; i < 16; i++) { const y = 0.35 + rr() * 1.6, z = -0.9 + rr() * 1.8, x = -rr() * 1.4;
+        pts.push(x, y, z, x - 0.9 - rr() * 0.9, y, z); }
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+      dyn.speedLines = new THREE.LineSegments(lg,
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
+      dyn.speedLines.visible = false; grp.add(dyn.speedLines);
+      const dustMat = new THREE.MeshBasicMaterial({ color: 0xd8c49a, transparent: true, opacity: 0.16 });
+      for (let i = 0; i < 10; i++) { const d = new THREE.Mesh(ballGeo(0.16), dustMat);
+        d.visible = false; dyn.dust.push(d); grp.add(d); }
+      const debMat = solid("debris", "#8b93a1");
+      for (let i = 0; i < 12; i++) { const d = new THREE.Mesh(boxGeo(V(-0.045, -0.025, -0.035), V(0.045, 0.025, 0.035), 0), debMat);
+        d.visible = false; dyn.debris.push(d); grp.add(d); }
+      dyn.posBoard = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: bannerTex("pos10", "POSISI 10", "RAKA \u2022 099", "#1d2c4e", "#f6f3ec", "#d9a441") }));
+      dyn.posBoard.position.set(52.6, 7.15, 0); dyn.posBoard.visible = false; grp.add(dyn.posBoard);
+      const posBoard2 = dyn.posBoard.clone();
+      posBoard2.position.set(51.55, 4.55, 4.75); posBoard2.rotation.y = Math.PI / 2;
+      posBoard2.scale.setScalar(0.72); grp.add(posBoard2);
+      (dyn as unknown as { posBoard2: THREE.Mesh }).posBoard2 = posBoard2;
+    }
   }
 
   // --- tunnel mouth (participants enter visibly) + end wall ---
@@ -801,7 +826,7 @@ const keyBlend = (keys: Key[], f: number, smoothK = 0.45): number => {
   return mixN(v0, v1, mixN(u, smoother(u), smoothK));
 };
 type Runner = { rig: HumanRig; blob: THREE.Mesh; lane: number; kind: "ahead" | "behind";
-  finishF: number; restX: number; restZ: number; seed: number; xKeys: Key[] };
+  finishF: number; restX: number; restZ: number; restDur: number; seed: number; xKeys: Key[] };
 const SKINS = ["#f0bd8f", "#e8b088", "#c98a5e", "#f5c9a0"];
 const HAIRS = ["#23202a", "#17141c", "#2a201a", "#3a2a1e"];
 const ACCENTS = ["#c2453a", "#3a7ab6", "#e8a13a", "#7a4a8c", "#4c9a37", "#d96a8c", "#2a8c8c", "#d9a441", "#e07b2a"];
@@ -813,33 +838,48 @@ const blobMesh = (r = 0.62): THREE.Mesh => {
 };
 const buildCast = (root: THREE.Group) => {
   const runners: Runner[] = [];
-  const aheadFinish = [1480, 1545, 1610, 1675, 1740, 1805, 1865, 1920, 1975];
+  const aheadFinish = [1480, 1560, 1850, 1900, 1945, 1985, 2015, 2045, 2075];
+  // Peserta yang belum melewati pilar MENGEREM dan menunggu di x~31-37 saat
+  // pilar roboh/memantul (f1400-1650), lalu lari lagi mengelilingi pilar yang
+  // sudah berbaring: tidak ada badan menembus pilar. Semua tetap finis
+  // sebelum Raka (2120) agar urutan 10 masuk akal.
+  const aheadMid: Key[][] = [
+    [], [],
+    [[1200, 29], [1400, 34.8], [1500, 35.6], [1650, 35.9]],
+    [[1200, 27.5], [1400, 33.4], [1500, 34.4], [1650, 34.8]],
+    [[1200, 26], [1400, 32.1], [1500, 33.3], [1650, 33.8]],
+    [[1200, 24.8], [1400, 30.9], [1500, 32.2], [1650, 32.8]],
+    [[1200, 23.6], [1400, 29.9], [1500, 31.3], [1650, 32]],
+    [[1200, 22.5], [1400, 29], [1500, 30.5], [1650, 31.3]],
+    [[1200, 20.5], [1400, 26.8], [1500, 28.6], [1650, 29.6]],
+  ];
   const aheadNums = ["012", "027", "035", "048", "056", "063", "071", "084", "092"];
-  for (let i = 0; i < 9; i++) {
-    const lane = -3.9 + i * 0.6, accent = ACCENTS[i % ACCENTS.length];
+  for (let i = 0; i < 9; i++) { // 9 di depan: wajib agar Raka finis urutan 10 masuk akal
+    const lane = -3.6 + i * 0.8, accent = ACCENTS[i % ACCENTS.length];
     const rig = buildHuman({ top: "#2c3444", topDark: "#22262e", pants: "#232836", shoes: accent,
-      skin: SKINS[i % 4], hair: HAIRS[i % 4], bulk: 1.28 + (i % 3) * 0.07, armor: accent,
+      skin: SKINS[i % 4], hair: HAIRS[i % 4], bulk: 1.13 + (i % 3) * 0.05, armor: accent,
       bib: aheadNums[i], helmet: true });
-    rig.group.scale.setScalar(0.93);
+    rig.group.scale.setScalar(0.9);
     const blob = blobMesh(0.72);
     root.add(rig.group, blob);
-    const restX = 54.6 + (i % 3) * 0.95, restZ = -3.4 + Math.floor(i / 3) * 1.7 + (i % 2) * 0.5;
-    runners.push({ rig, blob, lane, kind: "ahead", finishF: aheadFinish[i], restX, restZ, seed: i * 37.7,
-      xKeys: [[0, -13.6 - (i % 4) * 0.5], [210, -0.6], [600, -0.6], [aheadFinish[i], 52.6],
-        [aheadFinish[i] + 260, restX], [2550, restX]] });
+    const restX = [53.8, 54.75, 55.7, 56.65, 57.6, 54.3, 55.25, 56.2, 57.15][i], restZ = [-4.4, -4.4, -4.4, -4.4, -4.4, -3.5, -3.5, -3.5, -3.5][i]; // istirahat sisi belakang, jalur koridor Raka bebas
+    runners.push({ rig, blob, lane, kind: "ahead", finishF: aheadFinish[i], restX, restZ, restDur: 260 + Math.min(i, 5) * 45, seed: i * 37.7,
+      xKeys: [[0, -13.6 - (i % 4) * 0.5], [210, -0.6], [600, -0.6], ...aheadMid[i], [aheadFinish[i], 52.6],
+        [aheadFinish[i] + 260 + Math.min(i, 5) * 45, restX], [2550, restX]] });
   }
-  const behindNums = ["105", "118", "126", "140"];
-  for (let i = 0; i < 4; i++) {
-    const lane = 1.5 + i * 0.6, accent = ACCENTS[(i + 4) % ACCENTS.length];
+  const behindNums = ["105", "118"]; // dikurangi atas penilaian Aldy: total peserta visual 12
+  const behindLanes = [-3.6, 2.8]; // baris kedua di belakang garis start, lane sama dgn peserta depan
+  for (let i = 0; i < 2; i++) {
+    const lane = behindLanes[i], accent = ACCENTS[(i + 4) % ACCENTS.length];
     const rig = buildHuman({ top: "#2c3444", topDark: "#22262e", pants: "#232836", shoes: accent,
-      skin: SKINS[(i + 1) % 4], hair: HAIRS[(i + 2) % 4], bulk: 1.24 + (i % 2) * 0.09, armor: accent,
+      skin: SKINS[(i + 1) % 4], hair: HAIRS[(i + 2) % 4], bulk: 1.12 + i * 0.05, armor: accent,
       bib: behindNums[i], helmet: true });
-    rig.group.scale.setScalar(0.92);
+    rig.group.scale.setScalar(0.9);
     const blob = blobMesh(0.72);
     root.add(rig.group, blob);
-    runners.push({ rig, blob, lane, kind: "behind", finishF: 9999, restX: 50.2, restZ: lane, seed: 300 + i * 41.3,
-      xKeys: [[0, -14 - i * 0.4], [210, -0.6], [600, -0.6], [1100, 12.5 + i * 0.7], [1500, 22.5 + i * 0.8],
-        [1900, 31.5 + i * 0.8], [2150, 40.5 + i * 0.7], [2320, 50.15 - i * 0.35], [2550, 50.15 - i * 0.35]] });
+    runners.push({ rig, blob, lane, kind: "behind", finishF: 9999, restX: 50.2, restZ: lane, restDur: 260, seed: 300 + i * 41.3,
+      xKeys: [[0, -15.6 - i * 0.4], [210, -2.9], [600, -2.9], [1100, 11.5 + i * 0.7], [1500, 21.5 + i * 0.8],
+        [1900, 30.5 + i * 0.8], [2150, 39.5 + i * 0.7], [2320, 50.15 - i * 0.5], [2550, 50.15 - i * 0.5]] });
   }
   // Raka: kurus, jaket kedodoran, sepatu lusuh, nomor 099, ujung barisan depan (lane z=3.9)
   const raka = buildHuman({ top: "#7a8a4a", topDark: "#5d6b38", pants: "#4a4238", shoes: "#8a7358",
@@ -856,11 +896,29 @@ const buildCast = (root: THREE.Group) => {
     root.add(rig.group, blob);
     return { rig, blob };
   };
-  const medic = mkStaff("#f2c13a", 54.2, -3.9);
+  const medic = mkStaff("#f2c13a", 52.8, -4.7);
   const official = mkStaff("#e07b2a", 56.9, 4.7);
   const operator = mkStaff("#1d2c4e", 84.2, -1.75);
-  const commentator = mkStaff("#7a4a8c", 18, -14.9, 0.8);
+  const commentator = mkStaff("#7a4a8c", 18, -14.35, 0.8);
   commentator.rig.group.position.y = 7.47;
+  { // meja siaran + mikrofon + headset Bung Adi: sumber suara MC jelas saat disorot dari depan
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.8), solid("mcDesk", "#2c3444"));
+    desk.position.set(18, 7.92, -13.72); desk.castShadow = true; root.add(desk);
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.09, 0.95), solid("mcDeskTop", "#43536e"));
+    deskTop.position.set(18, 8.39, -13.72); root.add(deskTop);
+    const micStand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.85, 8), solid("micStand", "#232836"));
+    micStand.position.set(18.5, 8.8, -13.95); micStand.rotation.z = 0.3; micStand.scale.y = 0.75; root.add(micStand);
+    const micBall = new THREE.Mesh(ballGeo(0.13), solid("micBall", "#c2453a"));
+    micBall.position.set(18.38, 9.18, -13.95); root.add(micBall);
+    for (const sd of [-1, 1]) {
+      const cup = new THREE.Mesh(ballGeo(0.13), solid("headset", "#232836"));
+      cup.position.set(sd * 0.4, 0.22, 0); cup.scale.set(0.55, 0.95, 0.85);
+      commentator.rig.head.add(cup);
+    }
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 8), solid("headset", "#232836"));
+    boom.position.set(0.32, 0.02, 0.3); boom.rotation.z = 1.15; boom.rotation.x = -0.5;
+    commentator.rig.head.add(boom);
+  }
   const vip = mkStaff("#232836", 42, -14.9, 0.8);
   vip.rig.group.position.y = 7.47;
   return { runners, raka, rakaBlob, medic, official, operator, commentator, vip };
@@ -868,7 +926,7 @@ const buildCast = (root: THREE.Group) => {
 const RAKA_X: Key[] = [[0, -13.8], [210, -0.6], [600, -0.6], [680, 2.6], [800, 5.2], [980, 11],
   [1160, 17.5], [1310, 24], [1400, 29.5], [1500, 39.9], [1620, 42.3], [1750, 42.6], [1950, 47.5],
   [2120, 52.6], [2250, 54.2], [2380, 63], [2550, 77.6]];
-const RAKA_Z: Key[] = [[0, 4.6], [210, 3.9], [1500, 3.9], [1620, 2.4], [2120, 2.4], [2300, 1.15], [2550, 1.05]];
+const RAKA_Z: Key[] = [[0, 4.4], [210, 3.65], [1500, 3.65], [1620, 1.95], [2120, 1.95], [2300, 1.15], [2550, 1.05]];
 const rakaPoseAt = (f: number, x: number): { pose: Pose; pain: number; yaw: number; airY: number } => {
   const jumpY = f > 600 && f < 1400 ? hurdleJumpY(x) : 0;
   let pose: Pose, yaw = 1.22, pain = 0;
@@ -1002,30 +1060,66 @@ const pillarAt = (f: number): { pos: THREE.Vector3; dir: THREE.Vector3 } => {
 // lalu jatuh mendarat di tanah bebas di timur kolam: tidak menembus
 // dek/rail/kabel/menara/kolam.
 const DRONE_X: Key[] = [[0, 8], [600, 16], [1000, 24], [1200, 30], [1330, 37], [1400, 43.12], [1440, 43.6], [1500, 46.8], [1560, 49.6], [1620, 50.6], [1660, 50.8], [2550, 50.8]];
-const DRONE_Y: Key[] = [[0, 10.8], [600, 10.4], [1000, 10], [1200, 9.9], [1330, 10.15], [1400, 10.36], [1440, 10.9], [1500, 11.0], [1560, 7.5], [1620, 2.6], [1660, 1.15], [2550, 1.15]];
-const DRONE_Z: Key[] = [[0, -15], [600, -14], [1000, -12], [1200, -8], [1330, -6.2], [1400, -4.38], [1440, -4.8], [1500, -4.6], [1560, -4.2], [1620, -3.9], [1660, -3.8], [2550, -3.8]];
-const CAM_KEYS: { f: number; pos: THREE.Vector3; look: THREE.Vector3 }[] = [
-  { f: 0, pos: V(4, 6, 24), look: V(-3, 2.6, -2) },
-  { f: 210, pos: V(5.5, 4.8, 19), look: V(-1, 1.9, -0.3) },
-  { f: 600, pos: V(5, 4.2, 17.5), look: V(-0.6, 1.9, -0.2) },
-  { f: 900, pos: V(16, 4.4, 18), look: V(10.5, 2, -0.3) },
-  { f: 1200, pos: V(27, 4.8, 17.5), look: V(21.5, 2.2, -0.3) },
-  { f: 1310, pos: V(36, 6.6, 22), look: V(31, 3.9, -0.8) },
-  { f: 1400, pos: V(41, 7.6, 20.5), look: V(41.5, 5.0, -1) },
-  { f: 1500, pos: V(45.5, 5.0, 15.5), look: V(40.2, 2.9, 0) },
-  { f: 1650, pos: V(46.5, 4.5, 17.5), look: V(41.8, 1.9, 0) },
-  { f: 1950, pos: V(52, 4.3, 17.5), look: V(47.5, 1.7, 0) },
-  { f: 2120, pos: V(56, 4.8, 19), look: V(51.8, 2.0, 0) },
-  { f: 2250, pos: V(57, 4.5, 17.5), look: V(53.5, 2.0, 0.3) },
-  { f: 2380, pos: V(64, 4.3, 15.5), look: V(64.5, 2.1, 0) },
-  { f: 2550, pos: V(71, 3.7, 13.8), look: V(79, 2.6, -0.5) },
+const DRONE_Y: Key[] = [[0, 12.2], [600, 11.9], [1000, 11.2], [1200, 9.9], [1330, 10.15], [1400, 10.36], [1440, 10.9], [1500, 11.0], [1560, 7.5], [1620, 2.6], [1660, 1.15], [2550, 1.15]];
+const DRONE_Z: Key[] = [[0, -18], [600, -17], [1000, -14], [1200, -8], [1330, -6.2], [1400, -4.38], [1440, -4.8], [1500, -4.6], [1560, -4.2], [1620, -3.9], [1660, -3.8], [2550, -3.8]];
+// Kamera sinematik multi-sudut (penilaian Aldy: jangan cuma dari samping,
+// sorot setiap yang bicara tepat di depan orangnya). Shot depan pembicara
+// mengikuti tokohnya (dolly mundur di depan Raka, depan bilik Bung Adi),
+// diselingi wide stadion, depan garis start, depan jembatan, aksi pilar,
+// low front merangkak, depan finis, dan depan koridor. Perpindahan antar-shot
+// meluncur halus (smootherstep), termotivasi pergantian pembicara/aksi.
+type CamCtx = { rx: number; rz: number; gy: number };
+type Shot = { f: number; pos: (c: CamCtx) => THREE.Vector3; look: (c: CamCtx) => THREE.Vector3; fov: number };
+const fixedShot = (f: number, pos: THREE.Vector3, look: THREE.Vector3, fov = 42): Shot =>
+  ({ f, pos: () => pos.clone(), look: () => look.clone(), fov });
+const mcFront = (f: number, dist = 8.6): Shot => // tepat di depan Bung Adi di bilik komentator
+  fixedShot(f, V(18, 9.3, -14.35 + dist), V(18, 9.05, -14.35), 44);
+const rakaFront = (f: number, dist: number, h: number, side: number, lookH: number, fov = 40): Shot =>
+  ({ f, pos: (c) => V(c.rx + dist, c.gy + h, c.rz + side), look: (c) => V(c.rx, c.gy + lookH, c.rz), fov });
+const CAM_SHOTS: Shot[] = [
+  fixedShot(0, V(22, 15, 36), V(0, 2, -2), 46), // wide stadion: peserta masuk terowongan
+  mcFront(80), // Bung Adi membuka siaran, disorot dari depan
+  mcFront(245, 7.6), // push-in pelan selama ejekan 099
+  rakaFront(300, 5.6, 2.3, 1.6, 1.95), // depan Raka di garis start (dialog batin)
+  rakaFront(455, 4.3, 2.1, 1.2, 1.95), // close-up mata/wajah Raka saat tekad
+  rakaFront(545, 5.2, 1.7, 1.4, 1.35), // kamera turun mengikuti crouch start
+  fixedShot(605, V(8.5, 3.4, 11), V(-0.6, 1.8, 0.5), 44), // depan garis start: buzzer, rombongan meluncur ke kamera
+  { f: 642, pos: (c) => V(c.rx + 3.4, c.gy + 0.55, c.rz + 1.7), look: (c) => V(c.rx, c.gy + 0.3, c.rz), fov: 42 }, // close-up kaki lusuh menapak
+  rakaFront(690, 6.2, 2.6, 2.2, 2.0), // tracking depan Raka yang sengaja di belakang
+  mcFront(760, 8.0), // Bung Adi: "099 masih santai di belakang"
+  mcFront(800, 7.6),
+  rakaFront(845, 6.0, 2.7, 2.0, 2.05), // depan Raka: "biar mereka duluan"
+  rakaFront(945, 6.0, 2.7, 2.0, 2.05),
+  mcFront(1005, 8.0), // Bung Adi: "tertinggal jauh"
+  fixedShot(1085, V(28, 8.5, 26), V(38, 3.5, -1), 46), // wide depan jembatan + drone masuk
+  fixedShot(1235, V(33, 7, 22), V(39, 3.8, 0), 44),
+  rakaFront(1300, 6.0, 2.6, 2.4, 2.0), // depan Raka di jembatan (dialog batin)
+  rakaFront(1395, 6.0, 2.6, 2.4, 2.05),
+  fixedShot(1435, V(47, 6.5, 19), V(40.5, 3.6, 0), 44), // aksi: drone-kabel-pilar roboh
+  fixedShot(1492, V(46, 4.2, 10.5), V(39.5, 2.4, 1.2), 44), // close-up kontak pilar-bahu (slow motion warp)
+  fixedShot(1545, V(46, 5, 16), V(40.8, 2.8, 0.5), 44), // kontak bahu + pantulan
+  rakaFront(1610, 4.2, 2.6, 7.0, 1.6), // depan Raka akting sakit
+  rakaFront(1665, 4.0, 1.9, 1.3, 1.45), // close-up tangan memegang bahu
+  rakaFront(1755, 5.4, 1.6, 1.6, 1.1), // low front: merangkak ke arah kamera
+  rakaFront(2045, 5.4, 1.6, 1.6, 1.1),
+  fixedShot(2095, V(59, 4.6, 15), V(52.4, 2, 0.5), 44), // depan finis: gerbang + urutan 10
+  { f: 2185, pos: (c) => V(c.rx + 2.5, 2.7, c.rz + 6.5), look: (c) => V(c.rx, 1.8, c.rz), fov: 42 }, // depan Raka finis
+  fixedShot(2260, V(56.8, 2.6, 2.2), V(54.4, 2.0, 1.6), 40), // berayun ke sumbu pintu koridor
+  { f: 2325, pos: (c) => V(Math.min(c.rx + 6, 78.5), 2.6, c.rz + 1.2), look: (c) => V(c.rx, 2.0, c.rz), fov: 40 }, // depan Raka masuk koridor (narator)
+  { f: 2550, pos: (c) => V(Math.min(c.rx + 5.6, 78.5), 2.5, 1.8), look: (c) => V(c.rx, 2.0, c.rz), fov: 40 },
 ];
-const camAt = (f: number) => {
+const camAt = (f: number, ctx: CamCtx) => {
   let i = 0;
-  while (i < CAM_KEYS.length - 2 && f > CAM_KEYS[i + 1].f) i++;
-  const a = CAM_KEYS[i], b = CAM_KEYS[i + 1], u = smoother(seg(f, a.f, b.f));
-  return { pos: a.pos.clone().lerp(b.pos, u), look: a.look.clone().lerp(b.look, u) };
+  while (i < CAM_SHOTS.length - 2 && f > CAM_SHOTS[i + 1].f) i++;
+  const a = CAM_SHOTS[i], b = CAM_SHOTS[i + 1], u = smoother(seg(f, a.f, b.f));
+  return { pos: a.pos(ctx).lerp(b.pos(ctx), u), look: a.look(ctx).lerp(b.look(ctx), u),
+    fov: mixN(a.fov, b.fov, u) };
 };
+// rentang bicara dalam frame stadion (cue episode yang sudah di-warp)
+const RAKA_TALK: [number, number][] = [[289, 420], [439, 551], [821, 938], [1294, 1398], [1686, 1732], [1929, 2042], [2178, 2252]];
+const ADI_TALK: [number, number][] = [[8, 265], [564, 583], [637, 792], [976, 1097], [1116, 1262], [1426, 1517], [1567, 1667], [1774, 1908], [2064, 2166]];
+const talkPulse = (f: number, ranges: [number, number][]) =>
+  ranges.some(([a, b]) => f >= a && f <= b) ? 0.55 + 0.45 * Math.sin(f * 1.65) : 0;
 
 // ---------- inner scene ----------
 const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, preview }) => {
@@ -1138,9 +1232,12 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
 
   const cam = camera as THREE.PerspectiveCamera;
   cam.layers.enable(NOINK);
-  const { pos: camPos, look } = camAt(f);
+  const rx = keyBlend(RAKA_X, f, 0.35);
+  const rzBase = keyBlend(RAKA_Z, f, 0.6);
+  const rz = f > 2250 ? rzBase : laneZ(rzBase, rx);
+  const { pos: camPos, look, fov: camFov } = camAt(f, { rx, rz, gy: groundYAt(rx) });
   cam.position.copy(camPos);
-  cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 42; cam.near = 1.2; cam.far = 750;
+  cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = camFov; cam.near = 1.2; cam.far = 750;
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   rig.sky.position.copy(cam.position);
   LOOK.day.sky.c.forEach((h, i) => untone(h, rig.skyMat.uniforms["c" + i].value));
@@ -1174,12 +1271,11 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   const deckLift = (x: number, z: number) => (x > 28 && x < 46 ? -z * sway : 0); // rotasi.x dek: y -= z*sway
 
   // --- Raka ---
-  const rx = keyBlend(RAKA_X, f, 0.35);
-  const rzBase = keyBlend(RAKA_Z, f, 0.6);
-  const rz = f > 2250 ? rzBase : laneZ(rzBase, rx);
   const rp = rakaPoseAt(f, rx);
   const rGround = groundYAt(rx) + deckLift(rx, rz);
   applyPose(cast.raka, rp.pose, blink, rp.pain);
+  { const tp = talkPulse(f, RAKA_TALK);
+    if (tp > 0) cast.raka.mouth.scale.y *= 1 + tp * 1.6; }
   cast.raka.group.position.set(rx, rGround + 0.02 + rp.airY, rz); // sol tepat di dek, tidak tembus
   cast.raka.group.rotation.y = rp.yaw;
   cast.rakaBlob.position.set(rx, rGround + 0.035, rz + 0.05);
@@ -1190,7 +1286,15 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   for (const rn of cast.runners) {
     const x = keyBlend(rn.xKeys, f, 0.4);
     let z = laneZ(rn.lane, x);
-    if (rn.kind === "ahead" && f > rn.finishF) z = mixN(z, rn.restZ, smoother(seg(f, rn.finishF, rn.finishF + 260)));
+    { // menghindar pilar roboh/berbaring di dek belakang z~-2,45: swerve halus ke tengah
+      const dodge = smoother(seg(x, 30, 35)) * (1 - smoother(seg(x, 45.5, 48.5))) * seg(f, 1050, 1200); // hindari platform pilar sejak sebelum roboh
+      if (dodge > 0) z = mixN(z, Math.max(z, -1.25), dodge);
+    }
+    if (rn.kind === "ahead" && rn.lane > 0.8 && f > 1600 && f < 2120) { // menyalip Raka yang merangkak: geser ke tengah, tidak menembus badannya
+      const prox = smoother(seg(x, rx - 5, rx - 2)) * (1 - smoother(seg(x, rx + 2, rx + 5))) * (1 - smoother(seg(x, 48, 51)));
+      z = mixN(z, 0.75, prox); // lane salip tengah, bebas Raka dan pilar
+    }
+    if (rn.kind === "ahead" && f > rn.finishF) z = mixN(z, rn.restZ, smoother(seg(f, rn.finishF, rn.finishF + rn.restDur)));
     const jumpY = f > 600 && x < 26 ? hurdleJumpY(x) : 0;
     const gY = groundYAt(x) + deckLift(x, z);
     let pose: Pose, yaw = 1.22;
@@ -1202,9 +1306,17 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
       yaw = mixN(1.22, -0.5, smoother(seg(f, rn.finishF + 200, rn.finishF + 420))); // berbalik menonton finis
     } else if (rn.kind === "behind" && f > 2320) { pose = poseFrustrated(f, rn.seed); yaw = 1.3; }
     else {
-      pose = poseRun(x / 2.35 + rn.seed, 1);
-      if (jumpY > 0.12) pose = lerpPose(pose, poseHurdle(x / 2.35 + rn.seed), clamp01(jumpY / 0.8));
-      if (f > 1400 && f < 1700 && x > 29 && x < 46) pose.headY = -0.65; // menoleh ke insiden pilar
+      const speed = (keyBlend(rn.xKeys, Math.min(2550, f + 12), 0.4) - x) / 12;
+      if (f > 1380 && f < 1720 && speed < 0.016 && x > 27 && x < 40) {
+        // mengerem menunggu pilar stabil: berdiri waspada menatap pilar/Raka
+        pose = poseIdle(f, rn.seed);
+        pose.torsoX = 0.16; pose.headY = -0.55; pose.headX = -0.12;
+        pose.armR = [-1.35, -0.4, -0.3]; // menunjuk insiden
+      } else {
+        pose = poseRun(x / 2.35 + rn.seed, Math.max(0.45, Math.min(1, speed / 0.055)));
+        if (jumpY > 0.12) pose = lerpPose(pose, poseHurdle(x / 2.35 + rn.seed), clamp01(jumpY / 0.8));
+        if (f > 1400 && f < 1700 && x > 29 && x < 46) pose.headY = -0.65; // menoleh ke insiden pilar
+      }
     }
     applyPose(rn.rig, pose, (amb + Math.floor(rn.seed)) % 127 < 4 ? 1 : 0);
     rn.rig.group.position.set(x, gY + 0.02 + jumpY, z); // sol tepat di dek/tanah
@@ -1217,12 +1329,12 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   // --- staff / operator / komentator ---
   {
     const med = cast.medic;
-    const mx = keyBlend([[0, 54.2], [2120, 54.2], [2280, 53.6], [2420, 54.6], [2550, 54.6]], f, 0.7);
-    const mz = keyBlend([[0, -3.9], [2120, -3.9], [2280, -0.6], [2420, -2.6], [2550, -2.6]], f, 0.7);
+    const mx = keyBlend([[0, 52.8], [2120, 52.8], [2280, 53.6], [2420, 54.6], [2550, 54.6]], f, 0.7);
+    const mz = keyBlend([[0, -4.7], [2120, -4.7], [2280, -0.6], [2420, -2.6], [2550, -2.6]], f, 0.7);
     const moving = f > 2120 && f < 2420;
     applyPose(med.rig, moving ? poseWalk((mx + mz) / 1.6) : poseIdle(f, 7), blink);
     med.rig.group.position.set(mx, -0.03, mz);
-    med.rig.group.rotation.y = moving ? Math.atan2(54.2 - mx + 0.4, 2.5) : -0.7;
+    med.rig.group.rotation.y = moving ? Math.atan2(52.8 - mx + 0.4, 2.5) : -0.7;
     med.blob.position.set(mx, 0.085, mz + 0.05); med.blob.scale.set(1.4, 1, 0.8);
     const off = cast.official;
     const wave = f > 2050 && f < 2350;
@@ -1239,8 +1351,15 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     op.rig.group.rotation.y = 0.25;
     op.blob.position.set(84.2, 0.085, -1.7); op.blob.scale.set(1.4, 1, 0.8);
     const com = cast.commentator;
-    const excited = (f > 590 && f < 780) || (f > 1390 && f < 1680) || (f > 2050 && f < 2350);
-    applyPose(com.rig, excited ? poseCelebrate(f, 23) : poseIdle(f, 23), blink);
+    const comTalk = talkPulse(f, ADI_TALK);
+    const comPose = poseIdle(f, 23);
+    if (comTalk > 0) { // gestur siaran: tangan kanan terangkat, kepala mengangguk
+      comPose.armR = [-1.15 + Math.sin(f / 7) * 0.22, -0.55, -0.55];
+      comPose.armL = [-0.75, 0.4, -0.9];
+      comPose.headX = Math.sin(f / 9) * 0.07;
+    }
+    applyPose(com.rig, comPose, blink);
+    if (comTalk > 0) com.rig.mouth.scale.y *= 1 + comTalk * 1.8;
     com.rig.group.rotation.y = 0.35;
     com.blob.visible = false;
     const vip = cast.vip;
@@ -1276,7 +1395,7 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     rig.droneBlob.visible = dy < 12;
     // drone kedua: patroli jauh di atas tribun sepanjang beat
     const d2x = 14 + Math.sin(amb / 420) * 16;
-    rig.drone2.group.position.set(d2x, 12.6 + Math.sin(amb / 90) * 0.35, -13.5);
+    rig.drone2.group.position.set(d2x, 15.2 + Math.sin(amb / 90) * 0.35, -17.5);
     rig.drone2.group.rotation.set(0.05, Math.atan2(Math.cos(amb / 420) * 3, 0.35), 0.08); // heading berbelok halus, tidak flip seketika
     rig.drone2.rotors.forEach((r, i) => { r.rotation.y = amb * 2.2 * (i % 2 ? -1 : 1); });
     rig.drone2.eyeMat.color.setRGB(0.4, 1.9, 2.3);
@@ -1331,10 +1450,23 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
       if (f < 600) mat.color.setRGB(2.4, 0.3, 0.25);
       else mat.color.setRGB(0.3, 2.4, 0.5);
     });
-    const cheer = 0.02
+    const hush = f > 1500 && f < 1640 ? 0.15 : 1; // jeda hening sesudah kontak pilar
+    const cheer = hush * (0.02
       + 0.085 * Math.exp(-(((f - 680) / 130) ** 2))
-      + 0.05 * Math.exp(-(((f - 1520) / 150) ** 2))
-      + 0.1 * Math.exp(-(((f - 2220) / 180) ** 2));
+      + 0.09 * Math.exp(-(((f - 1700) / 160) ** 2))
+      + 0.1 * Math.exp(-(((f - 2220) / 180) ** 2)));
+    dyn.speedLines.visible = f > 610 && f < 1400;
+    if (dyn.speedLines.visible) dyn.speedLines.position.set(rx - 0.6, groundYAt(rx), rz);
+    dyn.dust.forEach((d, i) => { const cyc = ((f + i * 7) % 28) / 28;
+      d.visible = f > 610 && f < 1400;
+      if (d.visible) { d.position.set(rx - 0.3 - cyc * 1.5, groundYAt(rx) + 0.1 + cyc * 0.35, rz + (i % 3 - 1) * 0.25);
+        const sc = 0.45 + cyc * 1.1; d.scale.set(sc, sc * 0.6, sc); } });
+    dyn.debris.forEach((d, i) => { const t = (f - 1500) / 30;
+      d.visible = t >= 0 && t < 3.2;
+      if (d.visible) { const a = i * 2.4;
+        d.position.set(41.1 + Math.cos(a) * t * 0.9, Math.max(1.32, 2.1 + t * 1.1 - t * t * 0.55), 1.7 + Math.sin(a) * t * 0.9);
+        d.rotation.set(t * 3 + i, t * 2, i); } });
+    dyn.posBoard.visible = f >= 2120; (dyn as unknown as { posBoard2?: THREE.Mesh }).posBoard2 && ((dyn as unknown as { posBoard2: THREE.Mesh }).posBoard2.visible = f >= 2120);
     dyn.crowd.position.y = cheer * Math.abs(Math.sin(amb / 5));
     dyn.flags.forEach((fl, i) => {
       fl.rotation.y = Math.sin(amb / 16 + i * 1.7) * 0.38;

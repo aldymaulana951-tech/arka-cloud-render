@@ -50,9 +50,9 @@ export const BatasBesiEpisode1: React.FC = () => {
       {f<2375 && <BatasBesiStadiumWorld frame={stadiumFrame(f)} />}
       {f>=2375 && <BatasBesiControlWorld frame={f} />}
       <Audio src={staticFile("batas-besi-episode1/audio-mix.mp3")} volume={1} />
-      {f>=150 && f<330 && (
-        <div style={{position:"absolute",top:110,left:40,right:40,textAlign:"center",fontFamily:"Arial, Helvetica, sans-serif",color:"#fff",textShadow:"0 4px 18px rgba(0,0,0,0.6)",opacity:Math.min(1,(f-150)/14,(330-f)/18)}}>
-          <div style={{fontSize:76,fontWeight:900,letterSpacing:3}}>DI BALIK BATAS BESI</div>
+      {f>=24 && f<145 && (
+        <div style={{position:"absolute",top:110,left:40,right:40,textAlign:"center",fontFamily:"Arial, Helvetica, sans-serif",color:"#fff",textShadow:"0 4px 18px rgba(0,0,0,0.6)",opacity:Math.min(1,(f-24)/14,(145-f)/18)}}>
+          <div style={{fontSize:62,fontWeight:900,letterSpacing:2}}>DI BALIK BATAS BESI</div>
           <div style={{fontSize:38,fontWeight:700}}>Episode 1 • Anomali di Garis Start</div>
         </div>)}
       {cue && <ArkaSubtitle cue={cue} frame={f} />}
