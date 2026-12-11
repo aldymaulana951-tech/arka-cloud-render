@@ -161,8 +161,8 @@ const arkaAt8 = (f: number): ArkaState => {
     if (f < 125) return NO_BEAM;
     if (f < 165) { const u = seg(f, 125, 165); return { v: 1, x: 8.2, y: 12.6 - 3.4 * u * u, tilt: 0.1 * (1 - u) }; }
     if (f < 215) return { v: 1, x: 8.2, y: arkaY + 2.2, tilt: 0.05 * Math.sin((f - 165) / 4) * Math.exp(-(f - 165) / 25) };
-    if (f < 245) { const u = smoother(seg(f, 215, 245)); return { v: 1, x: 8.2 - 0.5 * u, y: 8.2 - 1.85 * u, tilt: 0.03 * u }; }
-    return { v: 1, x: 7.7, y: 6.35, tilt: 0.03 };
+    if (f < 245) { const u = smoother(seg(f, 215, 245)); return { v: 1, x: 8.2 - 0.5 * u, y: 8.2 - 1.95 * u, tilt: 0.03 * u }; }
+    return { v: 1, x: 7.7, y: 6.25, tilt: 0.03 }; // fix1: beam sole on quay
   };
   if (f < 40) { const u = easeInOut(seg(f, 0, 40)); return { ...base, pose: "run", x: 11.2 - 1.9 * u, y: 6, phase: u * 7 }; }
   if (f < 105) { const crouch = smoother(seg(f, 98, 105));
@@ -405,7 +405,7 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
     s4kit.blob.mesh.visible = true;
     s4kit.blob.mesh.position.set(a.x, 6.03, -30.8);
     s4kit.blob.mesh.rotation.set(-Math.PI / 2, 0, 0);
-    const bs = a.pose === "catch" ? 0.55 : 0.8;
+    const bs = a.pose === "run" ? 2.1 : a.pose === "catch" ? 0.9 : 1.35; // fix1 contact shadow
     s4kit.blob.mesh.scale.set(bs, bs * 0.75, 1);
     s4kit.beam.mesh.visible = s8 && a.beam.v > 0.02;
     if (s4kit.beam.mesh.visible) {
@@ -422,7 +422,7 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
       s4kit.bohong.use(false);
       // stage-5 push-in framing; stage-6 shifts the stamp left/down and shrinks it a touch more
       // so the final G clears the banner pole during the whip push-in
-      s4kit.bohong.mesh.position.set(s6 ? a.x - 0.15 : s5 ? a.x - 0.9 : a.x - 1.7, a.y + (s6 ? 3.5 : s5 ? 3.6 : 3.9), -30.6); // screen-left is +x here
+      s4kit.bohong.mesh.position.set(s6 ? a.x - 0.15 : s5 ? a.x - 0.9 : a.x - 1.7, a.y + 3.15, -30.6) // fix1: label hugs the head; // screen-left is +x here
       s4kit.bohong.mesh.quaternion.copy(cam.quaternion);
       const bs5 = s6 ? 0.8 : s5 ? 0.88 : 1;
       s4kit.bohong.mesh.scale.set(2.3 * bs5 * a.bohong, 1.08 * bs5 * a.bohong, 1);
@@ -433,7 +433,7 @@ const Inner: React.FC<{ id: number; kit: Kit; preview: PreviewToggles }> = ({ id
       s4kit.mecha.r = s4kit.pool.req(`mecha|${gq}`, 700, 900, 1, (p) => drawMecha(p, gq));
       s4kit.mecha.use(false);
       // slides in from behind the right tower, cropped by the frame edge, eye glowing
-      s4kit.mecha.mesh.position.set(0.8 + 3.0 * a.mecha, 10.4, -22);
+      s4kit.mecha.mesh.position.set(0.8 + 3.0 * a.mecha, 8.88, -22); // fix1: full-body mecha feet on quay y=6
       s4kit.mecha.mesh.quaternion.copy(cam.quaternion);
       s4kit.mecha.mesh.scale.set(4.7, 6.0, 1);
     }

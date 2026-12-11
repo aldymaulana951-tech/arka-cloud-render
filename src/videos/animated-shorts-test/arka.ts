@@ -68,7 +68,9 @@ const beam = (p: Pen, tilt: number) => {
 export const drawArka = (p: Pen, pose: ArkaPose, phase: number, blink: number, beamTilt = 0, hideBeam = false) => {
   const expr: Expr = pose === "stand" ? "smile" : pose === "run" ? "stern" : pose === "catch" ? "pained" : pose === "alert" ? "shock" : "stern";
   if (pose === "run") {
-    bodySide(p, ARKA, { mode: "march", phase, expr, blink, stomp: 1.5, stride: 1.35, seed: ARKA_SEED });
+    // fix1 (Aldy: run looked airborne): shorter stride + lower foot lift so the stance foot
+    // reads planted; callers must tie phase to distance travelled (cycle = 2 steps).
+    bodySide(p, ARKA, { mode: "march", phase, expr, blink, stomp: 1.12, stride: 1.15, seed: ARKA_SEED });
     hoodieSide(p);
     return;
   }
@@ -127,34 +129,79 @@ export const drawBohong = (p: Pen) => {
   g.restore();
 };
 
-/** mysterious mecha rival: dark angular silhouette, one sensor eye slit, antenna, shoulder armour.
- *  No face, no markings, no taunt. Canvas 700x900; glow = 0..1 eye pulse. */
+/** mysterious mecha rival, FULL BODY (fix1: Aldy rejected the legless floating torso).
+ *  Original angular design: helm with one sensor-eye slit (no face), chest plate, big
+ *  shoulder armour, jointed arms with claw hands, pelvis, armoured thighs/shins, piston
+ *  details and wide flat feet whose soles sit at canvas y=882 so callers can plant them
+ *  exactly on the ground/roof. Still a mystery: no markings, no taunt. Canvas 700x900. */
 export const drawMecha = (p: Pen, glow: number) => {
-  const body = "#171a26", edge = "#2c3247", rim = "#4a5578";
-  // far shoulder + arm (darker)
-  p.poly([[470, 330], [640, 380], [660, 560], [560, 600], [500, 470]], "#10121c", 8);
-  // torso: tapered angular chest
-  p.poly([[210, 340], [490, 340], [540, 640], [450, 900], [250, 900], [160, 640]], body, 10);
-  p.poly([[210, 340], [350, 300], [490, 340], [460, 470], [240, 470]], edge, 6); // chest plate
-  p.stroke([[350, 470], [350, 760]], 7, "#0c0e16"); // centre seam
-  for (const s of [-1, 1]) p.stroke([[350 + s * 40, 560], [350 + s * 120, 640]], 6, "#0c0e16"); // vents
-  // near shoulder armour (big, cropped by frame edge in scene)
-  p.poly([[60, 300], [250, 260], [300, 430], [210, 540], [70, 500]], edge, 10);
-  p.poly([[60, 300], [250, 260], [272, 350], [90, 390]], rim, 0);
-  // neck + head: angular helm, no face
-  p.poly([[300, 300], [400, 300], [410, 350], [290, 350]], "#10121c", 6);
-  p.poly([[255, 130], [445, 130], [470, 250], [410, 320], [290, 320], [230, 250]], body, 10);
-  p.poly([[255, 130], [445, 130], [458, 190], [242, 190]], edge, 0); // brow plate
-  p.poly([[330, 320], [370, 320], [362, 372], [338, 372]], "#10121c", 5); // chin vent
-  // antenna fin
-  p.poly([[428, 138], [512, 30], [528, 44], [462, 150]], edge, 7);
-  p.dot(518, 38, 10 + 4 * glow, mix("#7a1616", "#ff3b30", glow));
-  // sensor eye slit (the only "expression")
+  const body = "#1a1e2e", edge = "#303850", rim = "#5a6a96", dark = "#11141f", joint = "#0c0e16";
+  // ---- legs first (behind torso): far leg darker, both feet flat on y=882 ----
+  for (const s of [-1, 1]) {
+    const hipX = 350 + s * 78, kneeX = 350 + s * 104, ankX = 350 + s * 118;
+    const legCol = s < 0 ? dark : body, plate = s < 0 ? "#1c2133" : edge;
+    // thigh armour
+    p.poly([[hipX - 58, 560], [hipX + 58, 560], [kneeX + 46, 700], [kneeX - 52, 700]], legCol, 9);
+    p.poly([[hipX - 58, 560], [hipX + 20, 560], [kneeX - 6, 700], [kneeX - 52, 700]], plate, 0);
+    // knee joint disc + shin armour tapering to ankle
+    p.dot(kneeX, 712, 34, joint); p.dot(kneeX, 712, 15, plate);
+    p.poly([[kneeX - 48, 726], [kneeX + 44, 726], [ankX + 34, 846], [ankX - 40, 846]], legCol, 9);
+    p.poly([[kneeX - 48, 726], [kneeX - 6, 726], [ankX - 12, 846], [ankX - 40, 846]], plate, 0);
+    // piston rods beside the shin
+    p.stroke([[kneeX + s * 52, 700], [ankX + s * 44, 838]], 9, "#3d4767");
+    p.stroke([[kneeX + s * 52, 700], [ankX + s * 44, 838]], 3.5, rim);
+    // wide flat foot with toe plate, sole exactly on the ground line
+    p.poly([[ankX - 72, 846], [ankX + 66, 846], [ankX + 92, 882], [ankX - 86, 882]], plate, 8);
+    p.stroke([[ankX - 86, 882], [ankX + 92, 882]], 7, "#05070c");
+    p.stroke([[ankX - 40, 858], [ankX + 44, 858]], 5, joint);
+  }
+  // ---- pelvis / waist ----
+  p.poly([[252, 500], [448, 500], [472, 592], [228, 592]], dark, 9);
+  p.poly([[300, 512], [400, 512], [414, 580], [286, 580]], edge, 6);
+  p.dot(350, 546, 13, mix("#7a1616", "#ff3b30", glow)); // waist core light
+  // ---- arms: shoulder ball, upper arm, elbow, forearm, claw hand ----
+  for (const s of [-1, 1]) {
+    const shX = 350 + s * 205, elX = 350 + s * 252, wrX = 350 + s * 228;
+    const armCol = s < 0 ? dark : body, plate = s < 0 ? "#1c2133" : edge;
+    p.poly([[shX - 52, 356], [shX + 58, 368], [elX + 42, 512], [elX - 48, 500]], armCol, 9); // upper arm
+    p.dot(elX, 522, 30, joint); p.dot(elX, 522, 13, plate); // elbow
+    p.poly([[elX - 54, 536], [elX + 50, 536], [wrX + 40, 668], [wrX - 46, 668]], armCol, 9); // forearm
+    p.poly([[elX - 54, 536], [elX - 8, 536], [wrX - 16, 668], [wrX - 46, 668]], plate, 0);
+    for (let k = -1; k <= 1; k++) // three claw fingers
+      p.poly([[wrX + k * 30 - 13, 668], [wrX + k * 30 + 13, 668], [wrX + k * 38, 736]], plate, 6);
+  }
+  // ---- torso: tapered angular chest over the pelvis ----
+  p.poly([[222, 318], [478, 318], [508, 520], [452, 566], [248, 566], [192, 520]], body, 10);
+  p.poly([[222, 318], [350, 282], [478, 318], [452, 452], [248, 452]], edge, 6); // chest plate
+  p.poly([[286, 330], [414, 330], [428, 420], [272, 420]], "#232a42", 5); // inner chest panel
+  p.dot(350, 376, 17, mix("#7a1616", "#ff4438", glow)); // chest core
+  p.dot(350, 376, 7, "#ffd9d4");
+  p.stroke([[350, 452], [350, 540]], 7, joint);
+  for (const s of [-1, 1]) p.stroke([[350 + s * 44, 470], [350 + s * 118, 528]], 6, joint); // vents
+  // ---- shoulder armour (big pauldrons over the arm joints) ----
+  for (const s of [-1, 1]) {
+    const cx = 350 + s * 212;
+    p.poly([[cx - s * 96, 268], [cx + s * 84, 300], [cx + s * 96, 420], [cx + s * 10, 472], [cx - s * 88, 414]], edge, 10);
+    p.poly([[cx - s * 96, 268], [cx + s * 84, 300], [cx + s * 90, 356], [cx - s * 80, 330]], rim, 0);
+    p.stroke([[cx - s * 70, 392], [cx + s * 72, 414]], 6, joint);
+  }
+  // ---- neck + helm: angular, no face, one sensor-eye slit ----
+  p.poly([[302, 282], [398, 282], [408, 330], [292, 330]], dark, 6);
+  p.poly([[258, 118], [442, 118], [468, 236], [412, 308], [288, 308], [232, 236]], body, 10);
+  p.poly([[258, 118], [442, 118], [456, 178], [244, 178]], edge, 0); // brow plate
+  p.poly([[300, 118], [350, 74], [400, 118]], edge, 7); // crest fin
+  p.poly([[330, 308], [370, 308], [362, 356], [338, 356]], dark, 5); // chin vent
+  for (const s of [-1, 1]) { // cheek guards + side antennae
+    p.poly([[350 + s * 92, 196], [350 + s * 118, 250], [350 + s * 66, 296], [350 + s * 54, 226]], edge, 6);
+    p.stroke([[350 + s * 104, 150], [350 + s * 150, 66]], 7, edge);
+    p.dot(350 + s * 152, 60, 8 + 3 * glow, mix("#7a1616", "#ff3b30", glow));
+  }
   const eyeCol = mix("#8f1d1d", "#ff4438", glow);
-  p.poly([[268, 222], [432, 222], [420, 248], [280, 248]], "#0a0b12", 5);
-  p.poly([[282, 230], [418, 230], [412, 242], [288, 242]], eyeCol, 0);
-  p.dot(350, 236, 7 + 5 * glow, "#ffd9d4");
+  p.poly([[270, 208], [430, 208], [418, 236], [282, 236]], "#0a0b12", 5);
+  p.poly([[284, 216], [416, 216], [410, 229], [290, 229]], eyeCol, 0);
+  p.dot(350, 222, 7 + 5 * glow, "#ffd9d4");
   // rim light down the lit side
-  p.stroke([[445, 140], [468, 248], [412, 316]], 6, rim);
-  p.stroke([[490, 348], [538, 636], [452, 892]], 6, rim);
+  p.stroke([[442, 128], [466, 234], [414, 304]], 6, rim);
+  p.stroke([[478, 326], [506, 516]], 6, rim);
+  p.stroke([[468, 714], [492, 844]], 5, rim);
 };

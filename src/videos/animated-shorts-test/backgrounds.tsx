@@ -2,9 +2,11 @@
 // Four distinct, reusable 3D places built from the same kit as the bridge scene (Batch/lam two-tone
 // materials, painted HD textures, Kenney props via kitClone, house() facades) and rendered through the
 // same Tahap 1-6 post chain (ink -> lens DOF -> bloom+neutral+grade -> atmosphere -> grain), so the
-// quality stages carry over. Preview composition ArkaEpisode1Backgrounds: 4 segments x 150 f, Arka
-// RUNS IN from the frame edge in every place (continuity rule: nothing pops in; only the BOHONG
-// label may appear suddenly). Segment beats preview each place's Episode 1 job:
+// // Preview composition ArkaEpisode1Backgrounds: ONE connected city strip (Aldy fix1: "seperti
+// scene jembatan, semuanya saling terhubung dan tidak ada yang tiba-tiba" — no fade/teleport
+// between places). Arka runs pasar -> gate/street -> proyek -> gate -> gang -> external stairs
+// -> atap, camera following; every character/object enters and leaves visibly, only the BOHONG
+// label may appear suddenly (close over the liar's head). Place beats preview each Episode 1 job:
 //   1 Pasar Kota    (day)    pembuka: Arka masuk pasar, warga melintas di latar
 //   2 Area Proyek   (golden) aksi balok: balok terlihat jatuh dari kait crane, ditangkap, diturunkan
 //   3 Gang Malam    (night)  deteksi bohong: orang masuk dari kanan, label BOHONG pop di atasnya
@@ -26,13 +28,15 @@ import { Batch, Kit, V, boxGeo, house, kitClone, lam, quad, tri } from "./build"
 import { awningHD, brick, cloudHD, cobbleHD, facadeHD, grassHD, planksHD, rep, rng, stoneHD } from "./paint";
 import { TONE, CHAR, untone } from "./shade";
 import { LIGHTS, LOOK, LightPreset } from "./lights";
-import { Pool, Actor, Fx as FxCard } from "./cast";
-import { drawArka, drawBeamCard, drawBohong, drawMecha, ArkaPose } from "./arka";
-import { bodyFront, fxContact, townsfolk } from "./toon";
+import { Pool, Fx as FxCard } from "./cast";
+import { drawBohong, ArkaPose } from "./arka";
+import { fxContact } from "./toon";
 import { AtmosphereEffect, ATMOSPHERE_DEFAULTS } from "./atmosphere";
 
-export const BG_FRAMES = 600; // 4 places x 150 f @30fps
-const SEG = 150;
+export const BG_FRAMES = 900; // one connected journey @30fps
+/** world layout: place centres along +x, roof slab raised; connectors fill the gaps */
+export const PLACE_X = [0, 26, 50, 80] as const;
+export const ROOF_Y = 6;
 export const BG_PLACES = [
   { name: "Pasar Kota", job: "Pembuka — Arka warga biasa di tengah keramaian" },
   { name: "Area Proyek", job: "Aksi balok — kekuatan super pertama terlihat" },
@@ -215,8 +219,8 @@ const buildGang = (kit: Kit): THREE.Group => {
   const grp = new THREE.Group(), b = new Batch();
   ground(b, M.cobbleDark(), -16, 16, -34, 16, 0, 3.5);
   // alley walls converging: tall brick blocks left/right, far end wall with lit doorway
-  box(b, M.brickDark(), -14, -5.4, 0, 13, -26, 6, 3);
-  box(b, M.brickDark(), 5.4, 14, 0, 14.5, -26, 6, 3);
+  box(b, M.brickDark(), -14, -5.4, 0, 13, -26, -1.5, 3); // lane opening: Arka enters here
+  box(b, M.brickDark(), 5.4, 14, 0, 14.5, -26, -1.5, 3); // lane opening: exit toward the stairs
   box(b, M.brickDark(), -13, 13, 0, 12, -30, -25.5, 3);
   box(b, M.dark(), -1.1, 1.1, 0, 3.6, -25.45, -25.3, 0); // far doorway
   bulb(grp, 0, 4.1, -25.1, 0.16);
@@ -307,6 +311,50 @@ const buildAtap = (kit: Kit): THREE.Group => {
   return grp;
 };
 
+/** Connectors that make the four places ONE city: continuous road, two gates, street lamps,
+ *  background houses, the building under the roof and the external staircase Arka climbs. */
+const buildConnectors = (kit: Kit): THREE.Group => {
+  const grp = new THREE.Group(), b = new Batch();
+  ground(b, M.concrete(), -14, 68, -3.6, 5.2, 0.015, 4); // continuous road pasar->proyek->gang->stairs
+  for (let x = -10; x < 66; x += 4) box(b, M.white(), x, x + 1.8, 0.03, 0.045, 0.75, 0.95, 0); // lane dashes
+  ground(b, M.cobble(), 8, 20, -14, -3.6, 0.01, 4);
+  ground(b, M.dirt(), 34, 46, -14, -3.6, 0.01, 4);
+  // background houses stitching the skyline between places
+  house(b, 13.5, -17, 0, 8, 7, 9, 3, 0); house(b, 40, -17.5, 0, 8.5, 7, 10, 5, 0);
+  house(b, 63, -19, 0.3, 9, 8, 12, 1, 0);
+  propAt(grp, kit, "tree_oak", 17, 0, -6, 6.5); propAt(grp, kit, "tree_fat", 36.5, 0, -6.5, 6);
+  propAt(grp, kit, "tree_cone", 58.5, 0, -7, 7.5);
+  // gates Arka runs through: pasar->proyek (x=12.5) and proyek->gang (x=38.5)
+  for (const [gx, col] of [[12.5, M.teal()], [38.5, M.red()]] as const) {
+    box(b, M.concrete(), gx - 0.35, gx + 0.35, 0, 5.4, -3.6, -2.9, 1);
+    // no front post: it blocked the camera when Arka passed the gate
+    box(b, col, gx - 0.45, gx + 0.45, 5.4, 6.15, -3.6, 3.2, 1);
+    box(b, M.white(), gx - 0.5, gx + 0.5, 4.55, 5.35, -0.6, 1.8, 0); // blank sign board
+    bulb(grp, gx, 5.05, -2.6, 0.14); bulb(grp, gx, 5.05, 2.8, 0.14);
+  }
+  // street lamps along the whole route
+  for (const x of [-6, 6, 19, 32, 44, 56]) { propAt(grp, kit, "lantern", x, 0, -4.4, 3.8); bulb(grp, x, 3.6, -4.4, 0.15); }
+  // building under the roof (roof slab local x65..95 at y=6) with lit windows
+  const facade = lam("ep1_roofBld", () => ({ map: facadeHD("ep1_roofBldF", 18, 7, { wall: "#b7a58c", shutter: "#54626e", brick: true }) }));
+  box(b, facade, 65, 93, 0, ROOF_Y, -15, 5, 0);
+  box(b, M.dark(), 70.2, 71.6, 0, 2.9, 5, 5.12, 0); // street door of the building
+  bulb(grp, 70.9, 3.3, 5.3, 0.15);
+  // external staircase gang->atap: 16 steps x59.5..67.5 rising 0->6 at z 1.8..4.6, railing outside
+  for (let i = 0; i < 16; i++) {
+    const x0 = 59.5 + i * 0.5, y1 = (i + 1) * (ROOF_Y / 16);
+    box(b, M.concrete(), x0, x0 + 0.52, 0, y1, 1.8, 4.6, 1);
+  }
+  box(b, M.concrete(), 67.5, 70, ROOF_Y - 0.35, ROOF_Y, 1.8, 4.6, 1); // landing onto the roof
+  strut(b, M.steelDark(), V(59.4, 1.05, 4.55), V(67.6, ROOF_Y + 1.05, 4.55), 0.055); // handrail
+  for (let i = 0; i <= 4; i++) {
+    const x = 59.6 + i * 2, y = (x - 59.5) / 8 * ROOF_Y;
+    strut(b, M.steelDark(), V(x, y, 4.55), V(x, y + 1.05, 4.55), 0.04);
+  }
+  crates(b, 57.8, 4.9, 3, 113);
+  b.build(grp);
+  return grp;
+};
+
 // ---------- light presets per place ----------
 type PlaceLight = { preset: LightPreset; sky: string[]; fog: string; fogNear: number; fogFar: number; sunDir: THREE.Vector3; grade: "day" | "golden"; clouds: boolean };
 const NIGHT: LightPreset = {
@@ -365,61 +413,291 @@ const PostChain: React.FC<{ fx: Fx; on: PostToggles }> = ({ fx, on }) => {
   return null;
 };
 
-// ---------- Arka beats per place (local frame 0..149) ----------
-type Beat = { pose: ArkaPose; x: number; y: number; phase: number; blink: number; squash: number; stretch: number;
-  beam: { v: number; x: number; y: number; tilt: number }; bohong: number; mecha: number; glow: number;
-  other: { v: boolean; x: number; z: number; phase: number; variant: number } };
-const NO_BEAM = { v: 0, x: 0.2, y: 10, tilt: 0 };
-const beatAt = (place: number, lf: number): Beat => {
-  const blink = lf >= 62 && lf < 66 ? 1 : 0;
-  const base: Beat = { pose: "stand", x: -1.2, y: 0, phase: 0, blink, squash: 1, stretch: 1, beam: NO_BEAM,
-    bohong: 0, mecha: 0, glow: 0, other: { v: false, x: 0, z: -6, phase: 0, variant: 1 } };
-  // every place: Arka runs in from the left frame edge (continuity), stops left-of-centre
-  const runIn = (stopX: number, dur = 45) => {
-    const u = smoother(seg(lf, 0, dur));
-    return { x: mixN(-8.2, stopX, u), phase: u * 6.5, running: lf < dur };
+// ---------- ONE connected journey beat (global frame 0..899) ----------
+// Arka: pasar (0-85) -> gate/street -> proyek (160-300, beam) -> gate -> gang (375-470, BOHONG)
+// -> street -> external stairs (545-610, climbs 0->6) -> atap (650-900, mecha). Nothing teleports:
+// the liar walks in AND out, the beam stays on the slab, the mecha stays on the roof.
+type Beat = { pose: ArkaPose; x: number; y: number; z: number; groundY: number; phase: number; blink: number;
+  squash: number; stretch: number; beam: { v: number; x: number; y: number; tilt: number };
+  bohong: number; mecha: number; mechaX: number; glow: number;
+  other: { v: boolean; x: number; z: number; phase: number; variant: number; walking: boolean } };
+const NO_BEAM = { v: 0, x: 26.2, y: 10, tilt: 0 };
+/** travel keyframes [frame, x, y, z]; smootherstep between stops, phase from distance */
+const TRAVEL: [number, number, number, number][] = [
+  [0, -8.2, 0, 0], [45, -1.4, 0, 0], [85, -1.4, 0, 0], [160, 26.2, 0, 0], [300, 26.2, 0, 0],
+  [375, 48.3, 0, 0], [470, 48.3, 0, 0], [545, 59.5, 0, 3.2], [610, 68, ROOF_Y, 3.2],
+  [650, 78.4, ROOF_Y, 0], [900, 78.4, ROOF_Y, 0],
+];
+const travelAt = (f: number) => {
+  let i = 0;
+  while (i < TRAVEL.length - 2 && f > TRAVEL[i + 1][0]) i++;
+  const [f0, x0, y0, z0] = TRAVEL[i], [f1, x1, y1, z1] = TRAVEL[i + 1];
+  const u = smoother(seg(f, f0, f1));
+  const x = mixN(x0, x1, u), y = mixN(y0, y1, u), z = mixN(z0, z1, u);
+  // cumulative distance for run phase (stance foot planted): sum finished legs + current leg
+  let dist = 0;
+  for (let k = 0; k < i; k++) dist += Math.hypot(TRAVEL[k + 1][1] - TRAVEL[k][1], TRAVEL[k + 1][2] - TRAVEL[k][2]);
+  dist += Math.hypot(x - x0, y - y0);
+  const moving = Math.abs(x1 - x0) + Math.abs(y1 - y0) > 0.01 && f > f0 && f < f1;
+  return { x, y, z, phase: dist / 2.85, moving };
+};
+const beatAt = (f: number): Beat => {
+  const t = travelAt(f);
+  const blink = (f >= 62 && f < 66) || (f >= 420 && f < 424) ? 1 : 0;
+  let pose: ArkaPose = t.moving ? "run" : "stand";
+  let y = t.y, squash = 1, stretch = 1;
+  if (f >= 160 && f < 185) { const c = smoother(seg(f, 168, 185)); pose = "alert"; y = -0.09 * c; squash = 1 - 0.1 * c; stretch = 1 + 0.06 * c; }
+  if (f >= 185 && f < 300) pose = "catch";
+  if (f >= 185 && f < 225) { const u = seg(f, 185, 225); y = Math.sin(Math.PI * (0.5 - 0.5 * Math.cos(Math.PI * clamp01(u)))) * 1.35; }
+  if (f >= 375 && f < 470) pose = f >= 398 ? "alert" : "stand";
+  if (f >= 650) pose = "watch";
+  // beam: hangs at crane hook, falls visibly, caught overhead, lowered onto slab, LEFT there
+  let beam = NO_BEAM;
+  if (f >= 150 && f < 200) { const u = seg(f, 150, 200); beam = { v: 1, x: 26.2, y: f < 165 ? 10.1 : mixN(10.1, 4.45, ((f - 165) / 35) ** 2), tilt: 0.06 * (1 - u) }; }
+  else if (f >= 200 && f < 225) beam = { v: 1, x: 26.2, y: y + 3.1, tilt: 0.04 * Math.sin((f - 200) / 4) * Math.exp(-(f - 200) / 22) };
+  else if (f >= 225 && f < 285) { const u = smoother(seg(f, 225, 285)); beam = { v: 1, x: mixN(26.2, 25.1, u), y: mixN(3.1, 0.25, u), tilt: 0.02 * u }; }
+  else if (f >= 285) beam = { v: 1, x: 25.1, y: 0.25, tilt: 0.02 }; // sole on slab, stays behind visibly
+  // other person: shopper crosses pasar and exits left; liar walks in from gang exit, then leaves
+  let other: Beat["other"] = { v: false, x: 0, z: -6.2, phase: 0, variant: 1, walking: true };
+  if (f < 175) { const u = seg(f, 10, 170); const x = mixN(9.5, -11, u);
+    other = { v: true, x, z: -6.2, phase: (9.5 - x) / 2.4, variant: 1, walking: true }; }
+  else if (f >= 330 && f < 560) {
+    let x: number, walking = true;
+    if (f < 395) x = mixN(60.5, 52.15, smoother(seg(f, 330, 395)));
+    else if (f < 470) { x = 52.15; walking = false; }
+    else x = mixN(52.15, 60.5, smoother(seg(f, 470, 545)));
+    other = { v: true, x, z: -1.2, phase: (60.5 - x) / 2.6, variant: 4, walking };
+  }
+  const pop = f < 405 ? 0 : easeOutBack(seg(f, 405, 413)) * (1 + 0.04 * Math.sin((f - 405) / 3));
+  const bohong = pop * (f < 470 ? 1 : Math.max(0, 1 - seg(f, 470, 500)));
+  const mecha = smoother(seg(f, 680, 765));
+  return { pose, x: t.x, y, z: t.z, groundY: t.y, phase: t.phase, blink, squash, stretch, beam,
+    bohong, mecha, mechaX: mixN(86.6, 83.45, mecha), glow: 0.55 + 0.45 * Math.sin(f / 4), other };
+};
+
+
+// ---------- 3D volumetric characters (fix1: Aldy "buat jadi tampilan 3D, jangan 2D") ----------
+// Original stylized humanoid from Three.js geometry: separate head/torso/arms/legs, jointed
+// and animated. NOT voxel/blocky, human proportions with a slightly large head. Arka keeps
+// teal hoodie / dark jeans / white sneakers. Origin = ground between the feet.
+type Limb = { root: THREE.Group; joint: THREE.Group };
+type HumanRig = { group: THREE.Group; hips: THREE.Group; torso: THREE.Group; head: THREE.Group;
+  eyes: THREE.Mesh[]; armL: Limb; armR: Limb; legL: Limb; legR: Limb };
+const solid = (name: string, col: string) => lam("ep1_3d_" + name, () => ({ color: col }));
+const part = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: Mat,
+  x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+};
+const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 6, 14);
+const ballGeo = (r: number) => new THREE.SphereGeometry(r, 20, 16);
+const buildHuman = (o: { top: string; topDark: string; pants: string; shoes: string; skin: string; hair: string }): HumanRig => {
+  const group = new THREE.Group();
+  const hips = new THREE.Group(); hips.position.y = 1.42; group.add(hips);
+  const top = solid(o.top, o.top), topDark = solid(o.topDark, o.topDark), pants = solid(o.pants, o.pants),
+    shoes = solid(o.shoes, o.shoes), skin = solid(o.skin, o.skin), hair = solid(o.hair, o.hair);
+  const mkLeg = (side: number): Limb => {
+    const root = new THREE.Group(); root.position.set(side * 0.21, 0, 0); hips.add(root);
+    part(root, capsule(0.165, 0.38), pants, 0, -0.34, 0); // thigh
+    const joint = new THREE.Group(); joint.position.y = -0.68; root.add(joint);
+    part(joint, capsule(0.13, 0.36), pants, 0, -0.31, 0); // shin
+    part(joint, new THREE.BoxGeometry(0.25, 0.14, 0.5), shoes, 0, -0.66, 0.09); // sneaker
+    part(joint, ballGeo(0.125), shoes, 0, -0.66, 0.33, 1, 0.62, 1); // toe
+    part(joint, new THREE.BoxGeometry(0.27, 0.05, 0.54), solid("#d8d2c4", "#d8d2c4"), 0, -0.735, 0.09); // sole
+    return { root, joint };
   };
-  if (place === 0) { // pasar: run in, stand, shopper crosses behind (enters/exits via edges)
-    const r = runIn(-1.4);
-    const shopU = seg(lf, 15, 145);
-    return { ...base, pose: r.running ? "run" : "stand", x: r.x, phase: r.phase,
-      y: r.running ? 0 : 0.02 * Math.sin(lf / 5),
-      other: { v: true, x: mixN(9.5, -9.5, shopU), z: -6.2, phase: shopU * 14, variant: 1 } };
+  const legL = mkLeg(-1), legR = mkLeg(1);
+  part(hips, ballGeo(0.4), pants, 0, 0.02, 0, 1.02, 0.72, 0.8); // pelvis
+  const torso = new THREE.Group(); torso.position.y = 0.06; hips.add(torso);
+  part(torso, capsule(0.41, 0.52), top, 0, 0.46, 0, 1.06, 1, 0.8); // hoodie torso volume
+  part(torso, new THREE.BoxGeometry(0.44, 0.3, 0.1), topDark, 0, 0.22, 0.32); // kangaroo pocket
+  part(torso, new THREE.BoxGeometry(0.045, 0.72, 0.04), topDark, 0, 0.52, 0.345); // zipper
+  part(torso, ballGeo(0.34), topDark, 0, 0.88, -0.3, 1.05, 0.8, 0.75); // hood behind neck
+  for (const sd of [-1, 1]) {
+    const ds = part(torso, new THREE.CylinderGeometry(0.022, 0.022, 0.34, 8), solid("#e8e2d2", "#e8e2d2"), sd * 0.11, 0.68, 0.36);
+    ds.rotation.x = 0.12;
   }
-  if (place === 1) { // proyek: run in, beam falls from crane hook, catch, lower to slab
-    const r = runIn(0.2, 50);
-    let beam = NO_BEAM;
-    if (lf >= 52 && lf < 84) { const u = seg(lf, 52, 84); beam = { v: 1, x: 0.2, y: mixN(10.1, 3.6, u * u), tilt: 0.08 * (1 - u) }; }
-    else if (lf >= 84 && lf < 118) beam = { v: 1, x: 0.2, y: 3.55, tilt: 0.04 * Math.sin((lf - 84) / 4) * Math.exp(-(lf - 84) / 22) };
-    else if (lf >= 118) { const u = smoother(seg(lf, 118, 144)); beam = { v: 1, x: mixN(0.2, -0.9, u), y: mixN(3.55, 0.42, u), tilt: 0.02 * u }; }
-    if (r.running) return { ...base, pose: "run", x: r.x, phase: r.phase, beam };
-    if (lf < 66) { const c = smoother(seg(lf, 56, 66)); return { ...base, pose: "alert", x: 0.2, y: -0.09 * c, squash: 1 - 0.1 * c, stretch: 1 + 0.06 * c, beam }; }
-    if (lf < 96) { const u = seg(lf, 66, 96); const jump = Math.sin(Math.PI * (0.5 - 0.5 * Math.cos(Math.PI * clamp01(u)))) * 1.35;
-      return { ...base, pose: "catch", x: 0.2, y: jump, beam: lf < 84 ? beam : { ...beam, y: jump + 3.55 } }; }
-    return { ...base, pose: "catch", x: 0.2, beam };
+  const mkArm = (side: number): Limb => {
+    const root = new THREE.Group(); root.position.set(side * 0.5, 0.8, 0); torso.add(root);
+    part(root, ballGeo(0.19), top, 0, 0, 0); // shoulder
+    part(root, capsule(0.135, 0.32), top, 0, -0.28, 0); // upper arm sleeve
+    const joint = new THREE.Group(); joint.position.y = -0.56; root.add(joint);
+    part(joint, capsule(0.11, 0.3), top, 0, -0.24, 0); // forearm sleeve
+    part(joint, ballGeo(0.13), skin, 0, -0.54, 0, 0.9, 1.05, 0.9); // hand
+    return { root, joint };
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+  const head = new THREE.Group(); head.position.y = 1.06; torso.add(head);
+  part(head, new THREE.CylinderGeometry(0.14, 0.16, 0.24, 12), skin, 0, -0.12, 0); // neck
+  part(head, ballGeo(0.41), skin, 0, 0.22, 0, 0.94, 1.02, 0.92); // head volume
+  part(head, ballGeo(0.43), hair, 0, 0.36, -0.05, 0.98, 0.78, 0.96); // hair cap
+  part(head, ballGeo(0.3), hair, 0.08, 0.48, 0.2, 1.15, 0.5, 0.8); // swept fringe
+  const eyes = [-1, 1].map((sd) => part(head, ballGeo(0.045), solid("#17141c", "#17141c"), sd * 0.145, 0.24, 0.365, 1, 1.25, 0.6));
+  part(head, ballGeo(0.05), skin, 0, 0.13, 0.39, 0.8, 1, 0.8); // nose
+  part(head, new THREE.BoxGeometry(0.16, 0.028, 0.03), solid("#8a4a3a", "#8a4a3a"), 0, -0.02, 0.375); // mouth
+  for (const sd of [-1, 1]) part(head, ballGeo(0.09), skin, sd * 0.39, 0.2, 0, 0.45, 0.8, 0.7); // ears
+  group.scale.setScalar(0.88); // ~2.65 m tall in scene units, feet soles at y~0
+  return { group, hips, torso, head, eyes, armL, armR, legL, legR };
+};
+const poseHuman = (r: HumanRig, pose: ArkaPose | "walk", phase: number, f: number, blink: number) => {
+  const sw = Math.sin(2 * Math.PI * phase), cw = Math.cos(2 * Math.PI * phase);
+  r.hips.position.y = 1.42; r.hips.rotation.set(0, 0, 0); r.torso.rotation.set(0, 0, 0); r.head.rotation.set(0, 0, 0);
+  for (const e of r.eyes) e.scale.y = blink ? 0.15 : 1.25;
+  const setLimb = (l: Limb, rx: number, rz: number, jx: number) => { l.root.rotation.set(rx, 0, rz); l.joint.rotation.set(jx, 0, 0); };
+  if (pose === "run" || pose === "walk") {
+    const k = pose === "run" ? 1 : 0.55;
+    setLimb(r.legL, -sw * 0.85 * k, 0.03, 0.3 + 0.95 * Math.max(0, -cw) * k);
+    setLimb(r.legR, sw * 0.85 * k, -0.03, 0.3 + 0.95 * Math.max(0, cw) * k);
+    setLimb(r.armL, sw * 0.75 * k, 0.16, -1.05 * k);
+    setLimb(r.armR, -sw * 0.75 * k, -0.16, -1.05 * k);
+    r.hips.position.y = 1.42 + 0.07 * Math.abs(cw) * k;
+    r.torso.rotation.x = -0.17 * k; r.head.rotation.x = 0.1 * k;
+  } else if (pose === "catch") {
+    setLimb(r.legL, -0.32, 0.1, 0.42); setLimb(r.legR, 0.28, -0.1, 0.3);
+    setLimb(r.armL, Math.PI - 0.38, 0.34, -0.18); setLimb(r.armR, Math.PI - 0.38, -0.34, -0.18);
+    r.head.rotation.x = -0.34; r.torso.rotation.x = 0.06;
+  } else if (pose === "alert") {
+    setLimb(r.legL, -0.18, 0.07, 0.3); setLimb(r.legR, 0.14, -0.07, 0.24);
+    setLimb(r.armL, -0.85, 0.3, -0.55); setLimb(r.armR, -0.85, -0.3, -0.55);
+    r.hips.position.y = 1.36; r.head.rotation.z = 0.07;
+  } else if (pose === "watch") {
+    setLimb(r.legL, -0.06, 0.05, 0.1); setLimb(r.legR, 0.06, -0.05, 0.1);
+    setLimb(r.armL, -0.5, 0.42, -1.15); setLimb(r.armR, -0.42, -0.42, -1.25);
+    r.head.rotation.y = 0.45;
+  } else {
+    const idle = Math.sin(f / 9) * 0.035;
+    setLimb(r.legL, -0.04, 0.045, 0.07); setLimb(r.legR, 0.04, -0.045, 0.07);
+    setLimb(r.armL, idle, 0.13, -0.16); setLimb(r.armR, -idle, -0.13, -0.16);
+    r.hips.position.y = 1.42 + Math.sin(f / 7) * 0.012;
   }
-  if (place === 2) { // gang: Arka in from left, liar in from right, BOHONG pops above liar (allowed sudden)
-    const r = runIn(-1.7);
-    const liarU = smoother(seg(lf, 25, 70));
-    const pop = lf < 82 ? 0 : easeOutBack(seg(lf, 82, 90)) * (1 + 0.04 * Math.sin((lf - 82) / 3));
-    return { ...base, pose: r.running ? "run" : lf >= 76 ? "alert" : "stand", x: r.x, phase: r.phase,
-      bohong: pop, other: { v: true, x: mixN(8.6, 2.15, liarU), z: -1.2, phase: liarU * 5, variant: 4 } };
+};
+/** 3D steel I-beam with volume: two flanges + web + rivets. Origin at centre, sole y=-0.25. */
+const buildBeam3D = (): THREE.Group => {
+  const g = new THREE.Group();
+  const steel = solid("#7d8894", "#7d8894"), dark = solid("#59636e", "#59636e"), lite = solid("#a7b2bd", "#a7b2bd");
+  part(g, new THREE.BoxGeometry(2.9, 0.13, 0.58), lite, 0, 0.185, 0);
+  part(g, new THREE.BoxGeometry(2.9, 0.13, 0.58), dark, 0, -0.185, 0);
+  part(g, new THREE.BoxGeometry(2.9, 0.26, 0.13), steel, 0, 0, 0);
+  for (let i = 0; i < 6; i++) for (const sd of [-1, 1])
+    part(g, ballGeo(0.045), dark, -1.2 + i * 0.48, 0, sd * 0.075, 1, 1, 0.6);
+  return g;
+};
+type MechaRig = { group: THREE.Group; legL: Limb; legR: Limb; armL: Limb; armR: Limb;
+  head: THREE.Group; eyeMat: THREE.MeshBasicMaterial; coreMat: THREE.MeshBasicMaterial };
+/** Original full-body 3D mecha: armoured legs with flat feet, pelvis, chest, pauldrons,
+ *  jointed arms with claws, helm with one sensor slit (no face). Origin = ground. */
+const buildMecha3D = (): MechaRig => {
+  const group = new THREE.Group();
+  const body = solid("#1e2438", "#1e2438"), edge = solid("#333e5e", "#333e5e"), dark = solid("#12151f", "#12151f"),
+    rim = solid("#5a6a96", "#5a6a96"), joint = solid("#0b0d15", "#0b0d15");
+  const mkLeg = (side: number): Limb => {
+    const root = new THREE.Group(); root.position.set(side * 0.78, 2.05, 0); group.add(root);
+    part(root, new THREE.BoxGeometry(0.78, 1.05, 0.95), side < 0 ? dark : body, 0, -0.52, 0); // thigh armour
+    part(root, new THREE.BoxGeometry(0.6, 0.8, 0.18), edge, 0, -0.5, 0.52);
+    const j = new THREE.Group(); j.position.y = -1.05; root.add(j);
+    const disc = part(j, new THREE.CylinderGeometry(0.34, 0.34, 0.82, 18), joint, 0, 0, 0);
+    disc.rotation.z = Math.PI / 2; // knee disc
+    part(j, new THREE.BoxGeometry(0.66, 0.95, 0.8), side < 0 ? dark : body, 0, -0.52, -0.02); // shin
+    part(j, new THREE.BoxGeometry(0.48, 0.72, 0.16), rim, 0, -0.5, 0.42);
+    const piston = part(j, new THREE.CylinderGeometry(0.07, 0.07, 0.95, 10), rim, side * 0.42, -0.45, -0.3);
+    piston.rotation.x = 0.1;
+    part(j, new THREE.BoxGeometry(1.02, 0.26, 1.72), edge, 0, -0.87, 0.22); // wide flat foot, sole y=0 world
+    part(j, new THREE.BoxGeometry(1.06, 0.09, 1.78), joint, 0, -0.985, 0.22); // sole plate
+    return { root, joint: j };
+  };
+  const legL = mkLeg(-1), legR = mkLeg(1);
+  part(group, new THREE.BoxGeometry(1.85, 0.72, 1.05), dark, 0, 2.28, 0); // pelvis
+  const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.35, 0.3), fog: false });
+  part(group, ballGeo(0.17), coreMat as unknown as Mat, 0, 2.3, 0.56);
+  const torso = new THREE.Group(); torso.position.y = 2.6; group.add(torso);
+  const chest = part(torso, new THREE.CylinderGeometry(1.28, 0.92, 1.65, 4), body, 0, 0.82, 0, 1.12, 1, 0.72);
+  chest.rotation.y = Math.PI / 4;
+  part(torso, new THREE.BoxGeometry(1.7, 1.05, 0.34), edge, 0, 0.98, 0.62); // chest plate
+  part(torso, ballGeo(0.24), coreMat as unknown as Mat, 0, 1.02, 0.84); // chest core
+  for (const sd of [-1, 1]) part(torso, new THREE.BoxGeometry(0.5, 0.14, 0.1), joint, sd * 0.55, 0.42, 0.66);
+  const mkArm = (side: number): Limb => {
+    const root = new THREE.Group(); root.position.set(side * 1.42, 1.42, 0); torso.add(root);
+    part(root, ballGeo(0.62), edge, side * 0.18, 0.18, 0, 1.15, 0.85, 1.05); // pauldron
+    part(root, new THREE.BoxGeometry(0.58, 0.95, 0.68), side < 0 ? dark : body, side * 0.1, -0.55, 0);
+    const j = new THREE.Group(); j.position.set(side * 0.1, -1.05, 0); root.add(j);
+    part(j, ballGeo(0.3), joint, 0, 0, 0); // elbow
+    part(j, new THREE.BoxGeometry(0.66, 1.0, 0.76), side < 0 ? dark : body, 0, -0.55, 0); // forearm
+    part(j, new THREE.BoxGeometry(0.5, 0.7, 0.16), rim, 0, -0.52, 0.42);
+    for (let k = -1; k <= 1; k++) {
+      const claw = part(j, new THREE.ConeGeometry(0.13, 0.62, 10), edge, k * 0.3, -1.32, 0.08);
+      claw.rotation.x = Math.PI + 0.25; // claw fingers pointing down/forward
+    }
+    return { root, joint: j };
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+  const head = new THREE.Group(); head.position.y = 1.86; torso.add(head);
+  part(head, new THREE.CylinderGeometry(0.34, 0.42, 0.4, 14), dark, 0, -0.18, 0); // neck
+  part(head, ballGeo(0.62), body, 0, 0.34, 0, 0.92, 1.02, 0.95); // helm volume
+  part(head, new THREE.BoxGeometry(1.12, 0.3, 0.5), edge, 0, 0.62, 0.34); // brow plate
+  part(head, new THREE.ConeGeometry(0.3, 0.85, 4), edge, 0, 1.12, -0.05, 0.5, 1, 1.4); // crest fin
+  for (const sd of [-1, 1]) {
+    part(head, new THREE.BoxGeometry(0.24, 0.62, 0.7), edge, sd * 0.56, 0.12, 0.08); // cheek guard
+    const ant = part(head, new THREE.CylinderGeometry(0.035, 0.05, 1.05, 8), rim, sd * 0.72, 0.95, -0.1);
+    ant.rotation.z = -sd * 0.42;
+    part(head, ballGeo(0.09), coreMat as unknown as Mat, sd * 0.94, 1.42, -0.1);
   }
-  // atap: run in, watch; mecha slides out from behind the water tank and stays
-  const r = runIn(-1.6);
-  return { ...base, pose: r.running ? "run" : lf >= 72 ? "watch" : "stand", x: r.x, phase: r.phase,
-    mecha: smoother(seg(lf, 82, 132)), glow: 0.55 + 0.45 * Math.sin(lf / 4) };
+  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.45, 0.38), fog: false });
+  part(head, new THREE.BoxGeometry(0.92, 0.2, 0.14), joint, 0, 0.34, 0.54); // sensor housing
+  part(head, new THREE.BoxGeometry(0.8, 0.085, 0.06), eyeMat as unknown as Mat, 0, 0.34, 0.62); // sensor slit
+  part(head, new THREE.BoxGeometry(0.42, 0.34, 0.3), dark, 0, -0.18, 0.42); // chin vent
+  return { group, legL, legR, armL, armR, head, eyeMat, coreMat };
+};
+const poseMecha = (m: MechaRig, step: number, moving: boolean, glow: number) => {
+  const sw = moving ? Math.sin(step * Math.PI * 5) : 0;
+  m.legL.root.rotation.x = -sw * 0.17; m.legR.root.rotation.x = sw * 0.17;
+  m.legL.joint.rotation.x = 0.1 + 0.22 * Math.max(0, -Math.cos(step * Math.PI * 5)) * (moving ? 1 : 0);
+  m.legR.joint.rotation.x = 0.1 + 0.22 * Math.max(0, Math.cos(step * Math.PI * 5)) * (moving ? 1 : 0);
+  m.armL.root.rotation.set(sw * 0.12, 0, 0.14); m.armR.root.rotation.set(-sw * 0.12, 0, -0.14);
+  m.armL.joint.rotation.x = -0.22; m.armR.joint.rotation.x = -0.22;
+  m.head.rotation.y = -0.3 + Math.sin(step * 2) * 0.04;
+  const k = 0.55 + glow * 0.75;
+  m.eyeMat.color.setRGB(3.2 * k, 0.45 * k, 0.38 * k);
+  m.coreMat.color.setRGB(2.4 * k, 0.35 * k, 0.3 * k);
+};
+
+/** blended light between place presets as Arka crosses the connectors (no hard cuts) */
+const lightAt = (x: number) => {
+  let i = 0;
+  while (i < 2 && x > PLACE_X[i + 1]) i++;
+  const c0 = PLACE_X[i], c1 = PLACE_X[i + 1];
+  const t = smoother(clamp01((x - (c0 + 9)) / Math.max(1, c1 - c0 - 18)));
+  const A = PLACE_LIGHTS[i], B = PLACE_LIGHTS[i + 1];
+  const arr = (a: number[], b: number[]) => a.map((v, k) => mixN(v, b[k], t));
+  const col = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), t);
+  const P = A.preset, Q = B.preset;
+  return { t, i, grade: (t < 0.5 ? A : B).grade, night: (i === 1 ? t : i === 2 ? 1 - t : 0),
+    sky: A.sky.map((h, k) => "#" + col(h, B.sky[k]).getHexString()),
+    fog: "#" + col(A.fog, B.fog).getHexString(),
+    fogNear: mixN(A.fogNear, B.fogNear, t), fogFar: mixN(A.fogFar, B.fogFar, t),
+    sunDir: A.sunDir.clone().lerp(B.sunDir, t).normalize(),
+    preset: { ...P, lit: arr(P.lit, Q.lit), shade: arr(P.shade, Q.shade), lift: arr(P.lift, Q.lift),
+      mid: arr(P.mid, Q.mid), rim: arr(P.rim, Q.rim), charTint: arr(P.charTint, Q.charTint),
+      sideTint: arr(P.sideTint, Q.sideTint), term: mixN(P.term, Q.term, t), lambert: mixN(P.lambert, Q.lambert, t),
+      sideK: mixN(P.sideK, Q.sideK, t), rimK: mixN(P.rimK, Q.rimK, t), charShade: mixN(P.charShade, Q.charShade, t),
+      charGrad: mixN(P.charGrad, Q.charGrad, t), bodyGrad: mixN(P.bodyGrad, Q.bodyGrad, t),
+      sunI: mixN(P.sunI, Q.sunI, t), hemiI: mixN(P.hemiI, Q.hemiI, t),
+      bias: mixN(P.bias, Q.bias, t), normalBias: mixN(P.normalBias, Q.normalBias, t),
+      sunCol: "#" + col(P.sunCol, Q.sunCol).getHexString(),
+      sky: "#" + col(P.sky, Q.sky).getHexString(), ground: "#" + col(P.ground, Q.ground).getHexString() } };
 };
 
 const Inner: React.FC<{ kit: Kit; preview: PreviewToggles }> = ({ kit, preview }) => {
   const f = useCurrentFrame();
   const { camera, scene } = useThree();
-  const place = Math.min(3, Math.floor(f / SEG)), lf = f - place * SEG;
-  const L = PLACE_LIGHTS[place];
+  const a = beatAt(f);
+  const L = lightAt(a.x);
   const rig = useMemo(() => {
     const root = new THREE.Group();
     const places = [buildPasar(kit), buildProyek(kit), buildGang(kit), buildAtap(kit)];
-    places.forEach((p) => root.add(p));
+    places.forEach((pl, i) => { pl.position.set(PLACE_X[i], i === 3 ? ROOF_Y : 0, 0); root.add(pl); });
+    root.add(buildConnectors(kit));
     const skyMat = new THREE.ShaderMaterial({
       uniforms: { c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() },
         c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() }, e: { value: new THREE.Vector4() } },
@@ -444,17 +722,23 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles }> = ({ kit, preview }
     const clouds: THREE.Mesh[] = [];
     const dayMaps = [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud));
     const goldMaps = [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.golden.cloud));
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({ map: dayMaps[i % 4], color: new THREE.Color(1.08, 1.08, 1.08), transparent: true, depthWrite: false, fog: false }));
-      const a = -0.9 + i * 0.32, d = 190 + (i % 3) * 40, w = 62 + (i % 4) * 16;
-      m.position.set(Math.sin(a) * d, 42 + (i % 4) * 13, -Math.cos(a) * d);
+      const w = 62 + (i % 4) * 16;
+      m.position.set(-30 + i * 18, 42 + (i % 4) * 13, -190 - (i % 3) * 40);
       m.scale.set(w, w / 2, 1); m.layers.set(NOINK);
       clouds.push(m); root.add(m);
     }
-    return { root, places, sky, skyMat, sun, hemi, clouds, dayMaps, goldMaps,
-      pool: new Pool(), arka: new Actor(root), other: new Actor(root),
-      bohong: new FxCard(root), beam: new FxCard(root), mecha: new FxCard(root), blob: new FxCard(root) };
+    // 3D volumetric cast (no flat cards for people/beam/mecha any more)
+    const arka3d = buildHuman({ top: "#1f6f6b", topDark: "#17514e", pants: "#2e3a52", shoes: "#f4f1ea", skin: "#f0bd8f", hair: "#23202a" });
+    const other3d = buildHuman({ top: "#8c3a4a", topDark: "#6e2c3a", pants: "#3a3f4a", shoes: "#4a3a30", skin: "#e8b088", hair: "#2a201a" });
+    const beam3d = buildBeam3D();
+    const mecha3d = buildMecha3D();
+    root.add(arka3d.group, other3d.group, beam3d, mecha3d.group);
+    return { root, places, sky, skyMat, sun, hemi, clouds, dayMaps, goldMaps, arka3d, other3d, beam3d, mecha3d,
+      pool: new Pool(), bohong: new FxCard(root), blob: new FxCard(root),
+      otherBlob: new FxCard(root), beamBlob: new FxCard(root), mechaBlob: new FxCard(root) };
   }, [kit, preview.enabled, preview.shadowMapSize]);
   const on = useMemo(toggles, []);
   const fx = useMemo(() => ({
@@ -467,24 +751,33 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles }> = ({ kit, preview }
     atm: new AtmosphereEffect(),
   }), [camera, scene]);
   useEffect(() => () => fx.ink.dispose(), [fx]);
-  fx.atm.ao = ATMOSPHERE_DEFAULTS.ao; fx.atm.rays = place === 2 ? 0.08 : ATMOSPHERE_DEFAULTS.rays;
-  fx.atm.vignette = ATMOSPHERE_DEFAULTS.vignette; fx.atm.haze = place === 2 ? 0.15 : ATMOSPHERE_DEFAULTS.haze; fx.atm.timeF = f;
+  fx.atm.ao = ATMOSPHERE_DEFAULTS.ao;
+  fx.atm.rays = mixN(ATMOSPHERE_DEFAULTS.rays, 0.08, L.night);
+  fx.atm.vignette = ATMOSPHERE_DEFAULTS.vignette;
+  fx.atm.haze = mixN(ATMOSPHERE_DEFAULTS.haze, 0.15, L.night);
+  fx.atm.timeF = f;
 
-  // place visibility + light rig (Tahap 2/3 uniforms on, per-place preset)
-  rig.places.forEach((p, i) => { p.visible = i === place; });
+  // blended light rig (Tahap 2/3 uniforms on, preset morphs along the route)
   const P = L.preset;
   TONE.uStage2.value = 1; TONE.uStage3.value = 1;
-  TONE.uLitCol.value.set(...P.lit); TONE.uShadeCol.value.set(...P.shade); TONE.uShadeLift.value.set(...P.lift);
+  TONE.uLitCol.value.set(P.lit[0], P.lit[1], P.lit[2]);
+  TONE.uShadeCol.value.set(P.shade[0], P.shade[1], P.shade[2]);
+  TONE.uShadeLift.value.set(P.lift[0], P.lift[1], P.lift[2]);
   TONE.uLambert.value = P.lambert; TONE.uSideK.value = P.sideK; TONE.uTerm.value = P.term;
   TONE.uBounce.value.set(...LOOK[L.grade].bounce); TONE.uSat.value = LOOK[L.grade].sat;
-  TONE.uMidCol.value.set(...P.mid); TONE.uRimCol.value.set(...P.rim); TONE.uRimK.value = P.rimK;
-  CHAR.uCharTint.value.set(...P.charTint); CHAR.uCharShade.value = P.charShade; CHAR.uGrad.value = P.charGrad;
-  CHAR.uBodyGrad.value = P.bodyGrad; CHAR.uSideTint.value.set(...P.sideTint);
+  TONE.uMidCol.value.set(P.mid[0], P.mid[1], P.mid[2]);
+  TONE.uRimCol.value.set(P.rim[0], P.rim[1], P.rim[2]); TONE.uRimK.value = P.rimK;
+  CHAR.uCharTint.value.set(P.charTint[0], P.charTint[1], P.charTint[2]);
+  CHAR.uCharShade.value = P.charShade; CHAR.uGrad.value = P.charGrad;
+  CHAR.uBodyGrad.value = P.bodyGrad;
+  CHAR.uSideTint.value.set(P.sideTint[0], P.sideTint[1], P.sideTint[2]);
+  // camera follows Arka through the connected city, slight orbit so 3D volume reads
   const cam = camera as THREE.PerspectiveCamera;
   cam.layers.enable(NOINK);
-  const c = CAMS[place], u = smoother(seg(lf, 0, SEG));
-  cam.position.set(c.pos.x + mixN(0.7, -0.7, u), c.pos.y + mixN(0.25, -0.15, u), c.pos.z - u * 1.6);
-  cam.up.set(0, 1, 0); cam.lookAt(c.look); cam.fov = c.fov; cam.near = 0.2; cam.far = 1400;
+  const orbit = Math.sin(f / 140) * 2.2;
+  const look = V(a.x + 1.0, a.groundY + 2.65, -5);
+  cam.position.set(a.x + 0.6 + orbit, a.groundY + 3.9, 16.8);
+  cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 42; cam.near = 0.2; cam.far = 1400;
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   rig.sky.position.copy(cam.position);
   L.sky.forEach((h, i) => untone(h, rig.skyMat.uniforms["c" + i].value));
@@ -492,77 +785,82 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles }> = ({ kit, preview }
   scene.fog = new THREE.Fog(untone(L.fog, new THREE.Color()), L.fogNear, L.fogFar);
   scene.background = null;
   rig.sun.color.set(P.sunCol); rig.sun.intensity = P.sunI;
-  rig.sun.position.copy(c.look).addScaledVector(L.sunDir, 90); rig.sun.target.position.copy(c.look);
+  rig.sun.position.copy(look).addScaledVector(L.sunDir, 90); rig.sun.target.position.copy(look);
   const sc = rig.sun.shadow.camera;
-  sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26; sc.near = 20; sc.far = 220; sc.updateProjectionMatrix();
+  sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 20; sc.far = 240; sc.updateProjectionMatrix();
   rig.sun.shadow.bias = P.bias; rig.sun.shadow.normalBias = P.normalBias * 2;
   rig.hemi.color.set(P.sky); rig.hemi.groundColor.set(P.ground); rig.hemi.intensity = P.hemiI;
   rig.clouds.forEach((m, i) => {
-    m.visible = L.clouds;
+    m.visible = L.night < 0.85;
     (m.material as THREE.MeshBasicMaterial).map = (L.grade === "day" ? rig.dayMaps : rig.goldMaps)[i % 4];
+    (m.material as THREE.MeshBasicMaterial).opacity = 1 - L.night;
     m.lookAt(cam.position.x, m.position.y, cam.position.z);
   });
   gradeFor(fx.grade, L.grade);
-  fx.lens.focus = cam.position.distanceTo(c.look); fx.lens.cInf = 0.55;
+  fx.lens.focus = cam.position.distanceTo(look); fx.lens.cInf = 0.55;
   fx.grain.seed = f;
   noInkFallback(rig.root);
 
-  // ---- characters / signature cards ----
-  const a = beatAt(place, lf);
-  const q = (v: number) => Math.round(v * 60) / 60;
-  rig.arka.r = rig.pool.req(`arka|${a.pose}|${q(a.phase)}|${a.blink}`, 1080, 1800, 1.8,
-    (p) => drawArka(p, a.pose, a.phase, a.blink, 0, true));
-  rig.arka.mesh.visible = true;
-  rig.arka.mesh.position.set(a.x, a.y, 0);
-  rig.arka.mesh.rotation.set(0, Math.atan2(cam.position.x - a.x, cam.position.z), 0);
-  rig.arka.mesh.scale.set(1.55 * a.stretch, 1.55 * a.squash, 1.55);
+  // ---- 3D cast placement ----
+  poseHuman(rig.arka3d, a.pose, a.phase, f, a.blink);
+  rig.arka3d.group.visible = true;
+  rig.arka3d.group.position.set(a.x, a.y - 0.03, a.z);
+  rig.arka3d.group.rotation.y = a.pose === "run" ? 1.12 : a.pose === "alert" ? 0.55 : a.pose === "watch" ? 0.75 : a.pose === "catch" ? 0.12 : 0.18;
+  rig.arka3d.group.scale.set(0.88 * a.stretch, 0.88 * a.squash, 0.88);
   rig.blob.r = rig.pool.req("blob|contact|arka", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
   rig.blob.mesh.visible = true;
-  rig.blob.mesh.position.set(a.x, 0.03, 0);
+  rig.blob.mesh.position.set(a.x, a.groundY + 0.025, a.z + 0.05);
   rig.blob.mesh.rotation.set(-Math.PI / 2, 0, 0);
-  rig.blob.mesh.scale.set(0.8, 0.6, 1);
-  // secondary person (shopper crossing pasar / liar entering gang) — always enters via an edge
-  rig.other.mesh.visible = a.other.v;
+  const air = Math.max(0, a.y - a.groundY);
+  const bs = (a.pose === "run" ? 2.0 : 1.3) * Math.max(0.45, 1 - air * 0.35);
+  rig.blob.mesh.scale.set(bs, bs * 0.52, 1);
+  // secondary person walks in/out visibly (shopper, then liar)
+  rig.other3d.group.visible = a.other.v;
   if (a.other.v) {
-    const walking = place === 0 || lf < 70;
-    rig.other.r = rig.pool.req(`folk|${a.other.variant}|${walking ? q(a.other.phase) : "stand"}`, 1080, 1800, 1.8,
-      (p) => bodyFront(p, { ...townsfolk(a.other.variant), hat: "hair", hair: "#2a201a", dress: undefined },
-        walking ? { mode: "march", phase: a.other.phase, expr: "neutral", blink: 0, seed: 7 }
-                : { mode: "stand", expr: "nervous", blink: 0, seed: 7, look: -1 }));
-    rig.other.mesh.position.set(a.other.x, 0, a.other.z);
-    rig.other.mesh.rotation.set(0, Math.atan2(cam.position.x - a.other.x, cam.position.z - a.other.z), 0);
-    const s = place === 0 ? 1.25 : 1.5;
-    rig.other.mesh.scale.set(s, s, s);
+    poseHuman(rig.other3d, a.other.walking ? "walk" : "alert", a.other.phase, f, 0);
+    rig.other3d.group.position.set(a.other.x, -0.03, a.other.z);
+    rig.other3d.group.rotation.y = a.other.walking ? (f < 175 ? -1.05 : -0.95) : -0.45;
   }
-  rig.beam.mesh.visible = a.beam.v > 0.02;
-  if (rig.beam.mesh.visible) {
-    const tq = Math.round(a.beam.tilt * 60) / 60;
-    rig.beam.r = rig.pool.req(`beam|${tq}`, 640, 160, 1, (p) => drawBeamCard(p, tq));
-    rig.beam.use(false);
-    rig.beam.mesh.position.set(a.beam.x, a.beam.y, -0.4);
-    rig.beam.mesh.quaternion.copy(cam.quaternion);
-    rig.beam.mesh.scale.set(2.9, 0.72, 1);
-  }
+  rig.otherBlob.r = rig.pool.req("blob|contact|other", 128, 128, 1, (p) => fxContact(p, "#3a4066"));
+  rig.otherBlob.mesh.visible = a.other.v;
+  rig.otherBlob.mesh.position.set(a.other.x, 0.025, a.other.z + 0.05);
+  rig.otherBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
+  rig.otherBlob.mesh.scale.set(1.4, 0.75, 1);
+  // 3D beam: falls from crane hook, caught in both hands, lowered sole-first onto the slab
+  rig.beam3d.visible = a.beam.v > 0.02;
+  rig.beam3d.position.set(a.beam.x, a.beam.y, 0.12);
+  rig.beam3d.rotation.set(0, 0.08, a.beam.tilt);
+  rig.beamBlob.r = rig.pool.req("blob|contact|beam", 128, 128, 1, (p) => fxContact(p, "#2e3248"));
+  rig.beamBlob.mesh.visible = a.beam.v > 0.02 && a.beam.y < 1.6;
+  rig.beamBlob.mesh.position.set(a.beam.x, 0.04, -0.3);
+  rig.beamBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
+  rig.beamBlob.mesh.scale.set(3.3, 0.85, 1);
+  // BOHONG label: the ONLY sudden appearance, hugging the liar's head (head top ~2.62 m)
   rig.bohong.mesh.visible = a.bohong > 0.02;
   if (rig.bohong.mesh.visible) {
     rig.bohong.r = rig.pool.req("bohong", 640, 300, 1, drawBohong);
     rig.bohong.use(false);
-    rig.bohong.mesh.position.set(a.other.x, 4.35, a.other.z + 0.2); // arrow points down at the liar
+    rig.bohong.mesh.position.set(a.other.x, 3.14, a.other.z + 0.2);
     rig.bohong.mesh.quaternion.copy(cam.quaternion);
-    rig.bohong.mesh.scale.set(2.3 * 0.8 * a.bohong, 1.08 * 0.8 * a.bohong, 1);
+    rig.bohong.mesh.scale.set(1.66 * a.bohong, 0.78 * a.bohong, 1);
   }
-  rig.mecha.mesh.visible = a.mecha > 0.02;
-  if (rig.mecha.mesh.visible) {
-    const gq = Math.round(a.glow * 12) / 12;
-    rig.mecha.r = rig.pool.req(`mecha|${gq}`, 700, 900, 1, (p) => drawMecha(p, gq));
-    rig.mecha.use(false);
-    // slides out from behind the water tank (tank at x=6.8,z=-6.5), stays in frame
-    rig.mecha.mesh.position.set(mixN(6.6, 3.35, a.mecha), 3.4, -4.7);
-    rig.mecha.mesh.quaternion.copy(cam.quaternion);
-    rig.mecha.mesh.scale.set(3.9, 5.0, 1);
-  }
+  // 3D mecha steps out from behind the water tank, feet on the roof, and stays
+  rig.mecha3d.group.visible = a.mecha > 0.02;
+  if (rig.mecha3d.group.visible) {
+    const moving = a.mecha < 1;
+    poseMecha(rig.mecha3d, a.mecha, moving, a.glow);
+    const bob = moving ? Math.abs(Math.sin(a.mecha * Math.PI * 5)) * 0.06 : 0;
+    rig.mecha3d.group.position.set(a.mechaX, ROOF_Y + bob, -4.7);
+    rig.mecha3d.group.rotation.y = -0.38;
+    rig.mechaBlob.r = rig.pool.req("blob|contact|mecha", 128, 128, 1, (p) => fxContact(p, "#23263c"));
+    rig.mechaBlob.mesh.visible = true;
+    rig.mechaBlob.mesh.position.set(a.mechaX, ROOF_Y + 0.03, -4.55);
+    rig.mechaBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
+    rig.mechaBlob.mesh.scale.set(3.6, 1.5, 1);
+  } else rig.mechaBlob.mesh.visible = false;
   rig.pool.flush();
-  rig.arka.bind(); rig.other.bind(); rig.blob.bind(); rig.beam.bind(); rig.bohong.bind(); rig.mecha.bind();
+  rig.blob.bind(); rig.bohong.bind();
+  rig.otherBlob.bind(); rig.beamBlob.bind(); rig.mechaBlob.bind();
   return (
     <>
       <primitive object={rig.root} dispose={null} />
@@ -578,31 +876,30 @@ const useKit = () => {
   return kit;
 };
 
-/** Preview composition: 4 places x 150 f, place label on top (subtitle-safe bottom stays empty),
- *  short fade to black between places (place change = edit, characters still enter visibly). */
+/** Preview: ONE connected city, camera follows Arka pasar->proyek->gang->tangga->atap.
+ *  Place label (text only) changes as he arrives; the world itself never cuts or fades. */
 export const ArkaEpisode1Backgrounds: React.FC = () => {
   const f = useCurrentFrame();
   const kit = useKit();
   const preview = previewToggles();
   if (!kit) return null;
-  const place = Math.min(3, Math.floor(f / SEG)), lf = f - place * SEG;
-  const fade = Math.min(1, lf / 8, Math.max(0, (SEG - lf) / 8));
-  const labelIn = Math.min(1, lf / 10, Math.max(0, (70 - lf) / 12));
+  const zone = f < 145 ? 0 : f < 360 ? 1 : f < 640 ? 2 : 3;
+  const zoneStart = [0, 145, 360, 640][zone];
+  const labelIn = Math.min(1, (f - zoneStart) / 12, Math.max(0, (zoneStart + 95 - f) / 14));
   return (
     <AbsoluteFill style={{ backgroundColor: "#0b0e14" }}>
       <ThreeCanvas width={1080} height={1920} {...(preview.enabled ? { dpr: preview.dpr } : {})}
         shadows={preview.enabled ? preview.shadows : "soft"}
         gl={{ antialias: preview.enabled ? preview.antialias : false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
-        camera={{ fov: 40, near: 0.2, far: 1400 }}>
+        camera={{ fov: 42, near: 0.2, far: 1400 }}>
         <Inner kit={kit} preview={preview} />
       </ThreeCanvas>
       <div style={{ position: "absolute", top: 104, left: 0, right: 0, textAlign: "center",
         fontFamily: "Arial, Helvetica, sans-serif", color: "#fff",
         textShadow: "0 4px 18px rgba(0,0,0,0.6)", opacity: labelIn }}>
-        <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 2 }}>{place + 1} • {BG_PLACES[place].name}</div>
-        <div style={{ fontSize: 36, fontWeight: 700, marginTop: 8 }}>{BG_PLACES[place].job}</div>
+        <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 2 }}>{zone + 1} • {BG_PLACES[zone].name}</div>
+        <div style={{ fontSize: 36, fontWeight: 700, marginTop: 8 }}>{BG_PLACES[zone].job}</div>
       </div>
-      <AbsoluteFill style={{ backgroundColor: "#000", opacity: 1 - fade, pointerEvents: "none" }} />
     </AbsoluteFill>
   );
 };
