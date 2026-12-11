@@ -5,7 +5,7 @@ import { ArkaEpisode1World, EP1_FRAMES } from "./backgrounds";
 /** Episode 1 "Balok Baja" — implemented cut 150 s (4500 f), BUKAN 5 menit penuh.
  *  Dunia terhubung 3D fix1 yang disetujui Aldy (pasar->proyek->gang->tangga->atap),
  *  time-warped untuk dialog. Narator B natural + dialog Arka/mandor + musik/SFX
- *  orisinal (public/arka-episode1/audio-mix.wav, -16,9 LUFS). Naskah 5 menit lengkap
+ *  orisinal (public/arka-episode1/audio-mix.mp3 stereo 48 kHz (fix bisu: WAV mono diganti MP3 stereo, volume eksplisit), -16,9 LUFS). Naskah 5 menit lengkap
  *  + sisa Bagian B: quality-upgrade/episode1/naskah-episode1.md.
  *  Props render WAJIB lengkap (props menimpa defaultProps):
  *  {"episode1":{"full":true},"character":{"stage4":true},"motion":{"stage5":true},"atmosphere":{"stage6":true}}
@@ -39,7 +39,7 @@ const CUES: { from: number; to: number; text: string }[] = [
   {from: 3480, to: 3591, text: "Dia naik ke atap. Ada yang dia sembunyikan di atas sana."},
   {from: 3645, to: 3737, text: "Tapi di atap itu, bukan hanya mandor yang menunggu."},
   {from: 3810, to: 3895, text: "Suara apa itu... langkah kaki besi?"},
-  {from: 3975, to: 4095, text: "Dari balik tangki air, sesuatu yang besar melangkah keluar."},
+  {from: 3975, to: 4095, text: "Dari bayangan tangki air, sesuatu yang besar melangkah keluar."},
   {from: 4125, to: 4219, text: "Robot...? Siapa yang mengirimmu ke sini?"},
   {from: 4260, to: 4372, text: "Mesin itu tidak menjawab. Mata sensornya hanya menatap Arka."},
   {from: 4380, to: 4500, text: "Dan untuk pertama kalinya, Arka merasa... ada yang tahu rahasianya."},
@@ -54,7 +54,7 @@ export const ArkaEpisode1: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: "#0b0e14" }}>
       <ArkaEpisode1World />
-      {on && <Audio src={staticFile("arka-episode1/audio-mix.wav")} />}
+      {on && <Audio src={staticFile("arka-episode1/audio-mix.mp3")} volume={1} />}
       {on && f >= 150 && f < 330 && (
         <div style={{ position: "absolute", top: 110, left: 0, right: 0, textAlign: "center",
           fontFamily: "Arial, Helvetica, sans-serif", color: "#fff",
@@ -78,7 +78,8 @@ export const ArkaEpisode1: React.FC = () => {
         <div style={{ position: "absolute", top: 110, left: 0, right: 0, textAlign: "center",
           fontFamily: "Arial, Helvetica, sans-serif", color: "#fff",
           textShadow: "0 4px 18px rgba(0,0,0,0.6)", opacity: Math.min(1, (f - (EP1_FRAMES - 210)) / 14) }}>
-          <div style={{ fontSize: 52, fontWeight: 900 }}>Episode berikutnya</div>
+          <div style={{ fontSize: 46, fontWeight: 900 }}>Ia bukan satu-satunya yang mengawasi.</div>
+          <div style={{ fontSize: 52, fontWeight: 900, marginTop: 18 }}>Episode berikutnya</div>
           <div style={{ fontSize: 44, fontWeight: 700 }}>Minggu • 19.30 WIB</div>
         </div>
       )}

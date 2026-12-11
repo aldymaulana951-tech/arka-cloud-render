@@ -307,6 +307,32 @@ const buildAtap = (kit: Kit): THREE.Group => {
     }
   }
   bunting(b, V(-7.5, 4.4, -5.8), V(4.6, 4.9, -5.2), 0.7, ["#f2c13a", "#d2453a", "#3a7ab6"]);
+  // shadow zone (Aldy fix: robot keluar dari bayangan): the tank/building shadow pools
+  // over the right-back roof; its diagonal edge is the line the mecha crosses into dusk
+  // light. Dark floor patch + tall shadow backdrop behind the tank, both NOINK veils.
+  const shadowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.06, 0.11),
+    transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  const patchShape = new THREE.Shape();
+  patchShape.moveTo(5.5, 0); patchShape.lineTo(15, 0); patchShape.lineTo(15, 14);
+  patchShape.lineTo(2, 14); patchShape.closePath(); // shape y maps to -z after rotation
+  const patch = new THREE.Mesh(new THREE.ShapeGeometry(patchShape), shadowMat);
+  patch.rotation.x = -Math.PI / 2; patch.position.y = 0.025;
+  patch.layers.set(NOINK); patch.renderOrder = 1; grp.add(patch);
+  // gradient alpha so the shadow backdrop has no hard rectangle edge against the sky
+  const grad = document.createElement("canvas"); grad.width = 256; grad.height = 64;
+  const gtx = grad.getContext("2d")!;
+  const lg = gtx.createLinearGradient(0, 0, 256, 0);
+  lg.addColorStop(0, "rgba(10,12,24,0)"); lg.addColorStop(0.35, "rgba(10,12,24,0.62)");
+  lg.addColorStop(1, "rgba(10,12,24,0.78)");
+  gtx.fillStyle = lg; gtx.fillRect(0, 0, 256, 64);
+  const vg = gtx.createLinearGradient(0, 0, 0, 64);
+  vg.addColorStop(0, "rgba(0,0,0,1)"); vg.addColorStop(0.5, "rgba(0,0,0,0)");
+  gtx.globalCompositeOperation = "destination-out"; gtx.fillStyle = vg; gtx.fillRect(0, 0, 256, 64);
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(17, 11),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(grad),
+      transparent: true, depthWrite: false, fog: false }));
+  backdrop.position.set(8.5, 4.6, -11.2); backdrop.layers.set(NOINK); backdrop.renderOrder = 1;
+  grp.add(backdrop);
   b.build(grp);
   return grp;
 };
@@ -419,7 +445,7 @@ const PostChain: React.FC<{ fx: Fx; on: PostToggles }> = ({ fx, on }) => {
 // the liar walks in AND out, the beam stays on the slab, the mecha stays on the roof.
 type Beat = { pose: ArkaPose; x: number; y: number; z: number; groundY: number; phase: number; blink: number;
   squash: number; stretch: number; beam: { v: number; x: number; y: number; tilt: number };
-  bohong: number; mecha: number; mechaX: number; glow: number;
+  bohong: number; mecha: number; mechaX: number; mechaZ: number; mechaShadow: number; glow: number;
   other: { v: boolean; x: number; z: number; phase: number; variant: number; walking: boolean } };
 const NO_BEAM = { v: 0, x: 26.2, y: 10, tilt: 0 };
 /** travel keyframes [frame, x, y, z]; smootherstep between stops, phase from distance */
@@ -470,9 +496,15 @@ const beatAt = (f: number): Beat => {
   }
   const pop = f < 405 ? 0 : easeOutBack(seg(f, 405, 413)) * (1 + 0.04 * Math.sin((f - 405) / 3));
   const bohong = pop * (f < 470 ? 1 : Math.max(0, 1 - seg(f, 470, 500)));
-  const mecha = smoother(seg(f, 680, 765));
+  // mecha keluar dari bayangan (Aldy fix): red sensor eye wakes inside the tank shadow
+  // first (650-690, body near-black silhouette), then it steps out across the shadow
+  // edge into dusk light (690-800), feet planting on the roof; never pops in or flies.
+  const mecha = smoother(seg(f, 690, 800)); // step-out progress
+  const mechaShadow = 1 - smoother(seg(f, 700, 795)); // 1 = swallowed by shadow
+  const eyeWake = seg(f, 650, 685);
   return { pose, x: t.x, y, z: t.z, groundY: t.y, phase: t.phase, blink, squash, stretch, beam,
-    bohong, mecha, mechaX: mixN(86.6, 83.45, mecha), glow: 0.55 + 0.45 * Math.sin(f / 4), other };
+    bohong, mecha, mechaX: mixN(84.8, 83.45, mecha), mechaZ: mixN(-4.9, -4.7, mecha),
+    mechaShadow, glow: (0.25 + 0.75 * eyeWake) * (0.55 + 0.45 * Math.sin(f / 4)), other };
 };
 
 
@@ -585,13 +617,19 @@ const buildBeam3D = (): THREE.Group => {
   return g;
 };
 type MechaRig = { group: THREE.Group; legL: Limb; legR: Limb; armL: Limb; armR: Limb;
-  head: THREE.Group; eyeMat: THREE.MeshBasicMaterial; coreMat: THREE.MeshBasicMaterial };
+  head: THREE.Group; eyeMat: THREE.MeshBasicMaterial; coreMat: THREE.MeshBasicMaterial;
+  mats: { mat: THREE.MeshLambertMaterial; base: THREE.Color }[] };
 /** Original full-body 3D mecha: armoured legs with flat feet, pelvis, chest, pauldrons,
  *  jointed arms with claws, helm with one sensor slit (no face). Origin = ground. */
 const buildMecha3D = (): MechaRig => {
   const group = new THREE.Group();
-  const body = solid("#1e2438", "#1e2438"), edge = solid("#333e5e", "#333e5e"), dark = solid("#12151f", "#12151f"),
-    rim = solid("#5a6a96", "#5a6a96"), joint = solid("#0b0d15", "#0b0d15");
+  // unique material keys so the shadow-emergence darkening never touches other cast
+  const body = solid("mechaBody", "#232b45"), edge = solid("mechaEdge", "#3d4a70"), dark = solid("mechaDark", "#161b2b"),
+    rim = solid("mechaRim", "#7183b3"), joint = solid("mechaJoint", "#0d1019");
+  const mats = [body, edge, dark, rim, joint].map((m) => {
+    const mat = m as unknown as THREE.MeshLambertMaterial;
+    return { mat, base: mat.color.clone() };
+  });
   const mkLeg = (side: number): Limb => {
     const root = new THREE.Group(); root.position.set(side * 0.78, 2.05, 0); group.add(root);
     part(root, new THREE.BoxGeometry(0.78, 1.05, 0.95), side < 0 ? dark : body, 0, -0.52, 0); // thigh armour
@@ -647,9 +685,12 @@ const buildMecha3D = (): MechaRig => {
   part(head, new THREE.BoxGeometry(0.92, 0.2, 0.14), joint, 0, 0.34, 0.54); // sensor housing
   part(head, new THREE.BoxGeometry(0.8, 0.085, 0.06), eyeMat as unknown as Mat, 0, 0.34, 0.62); // sensor slit
   part(head, new THREE.BoxGeometry(0.42, 0.34, 0.3), dark, 0, -0.18, 0.42); // chin vent
-  return { group, legL, legR, armL, armR, head, eyeMat, coreMat };
+  return { group, legL, legR, armL, armR, head, eyeMat, coreMat, mats };
 };
-const poseMecha = (m: MechaRig, step: number, moving: boolean, glow: number) => {
+const MECHA_SHADOW_COL = new THREE.Color(0.012, 0.014, 0.03); // near-black blue silhouette
+const poseMecha = (m: MechaRig, step: number, moving: boolean, glow: number, shadow = 0) => {
+  // body swallowed by shadow first; only the red sensor eye/core stay lit (eyes first)
+  for (const { mat, base } of m.mats) mat.color.copy(base).lerp(MECHA_SHADOW_COL, shadow);
   const sw = moving ? Math.sin(step * Math.PI * 5) : 0;
   m.legL.root.rotation.x = -sw * 0.17; m.legR.root.rotation.x = sw * 0.17;
   m.legL.joint.rotation.x = 0.1 + 0.22 * Math.max(0, -Math.cos(step * Math.PI * 5)) * (moving ? 1 : 0);
@@ -776,8 +817,11 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
   const cam = camera as THREE.PerspectiveCamera;
   cam.layers.enable(NOINK);
   const orbit = Math.sin(f / 140) * 2.2;
-  const look = V(a.x + 1.0, a.groundY + 2.65, -5);
-  cam.position.set(a.x + 0.6 + orbit, a.groundY + 3.9, 16.8);
+  // roof reveal: camera eases right so Arka (left) AND the shadow/tank (right) share
+  // the frame; the sensor eye waking in the shadow must be visible, not off-frame
+  const roofBlend = smoother(seg(jf, 635, 695));
+  const look = V(mixN(a.x + 1.0, 81.7, roofBlend), a.groundY + 2.65, -5);
+  cam.position.set(mixN(a.x + 0.6 + orbit, 81.3 + orbit * 0.15, roofBlend), a.groundY + 3.9, 16.8);
   cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 42; cam.near = 0.2; cam.far = 1400;
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   rig.sky.position.copy(cam.position);
@@ -845,17 +889,19 @@ const Inner: React.FC<{ kit: Kit; preview: PreviewToggles; journeyFrame?: number
     rig.bohong.mesh.quaternion.copy(cam.quaternion);
     rig.bohong.mesh.scale.set(1.66 * a.bohong, 0.78 * a.bohong, 1);
   }
-  // 3D mecha steps out from behind the water tank, feet on the roof, and stays
-  rig.mecha3d.group.visible = a.mecha > 0.02;
+  // 3D mecha emerges FROM THE SHADOW: sensor eye wakes in the tank shadow (jf 650-690,
+  // near-black silhouette), then heavy steps carry it across the shadow edge into dusk
+  // light (690-800), flat feet planting on the roof; it stays. Never pops in, never flies.
+  rig.mecha3d.group.visible = jf >= 648;
   if (rig.mecha3d.group.visible) {
-    const moving = a.mecha < 1;
-    poseMecha(rig.mecha3d, a.mecha, moving, a.glow);
-    const bob = moving ? Math.abs(Math.sin(a.mecha * Math.PI * 5)) * 0.06 : 0;
-    rig.mecha3d.group.position.set(a.mechaX, ROOF_Y + bob, -4.7);
-    rig.mecha3d.group.rotation.y = -0.38;
+    const moving = a.mecha > 0.01 && a.mecha < 0.99;
+    poseMecha(rig.mecha3d, a.mecha, moving, a.glow, a.mechaShadow);
+    const bob = moving ? Math.abs(Math.sin(a.mecha * Math.PI * 5)) * 0.05 : 0;
+    rig.mecha3d.group.position.set(a.mechaX, ROOF_Y + bob, a.mechaZ);
+    rig.mecha3d.group.rotation.y = mixN(-0.62, -0.38, a.mecha); // turns toward Arka as it emerges
     rig.mechaBlob.r = rig.pool.req("blob|contact|mecha", 128, 128, 1, (p) => fxContact(p, "#23263c"));
     rig.mechaBlob.mesh.visible = true;
-    rig.mechaBlob.mesh.position.set(a.mechaX, ROOF_Y + 0.03, -4.55);
+    rig.mechaBlob.mesh.position.set(a.mechaX, ROOF_Y + 0.03, a.mechaZ + 0.15);
     rig.mechaBlob.mesh.rotation.set(-Math.PI / 2, 0, 0);
     rig.mechaBlob.mesh.scale.set(3.6, 1.5, 1);
   } else rig.mechaBlob.mesh.visible = false;
