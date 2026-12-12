@@ -266,7 +266,7 @@ const buildHuman = (o: HumanLook): HumanRig => {
   }
   const eyes = [-1, 1].map((sd) => part(head, ballGeo(0.045), solid("eye", "#17141c"), sd * 0.145, 0.24, 0.365, 1, 1.25, 0.6));
   part(head, ballGeo(0.05), skin, 0, 0.13, 0.39, 0.8, 1, 0.8);
-  const mouth = part(head, new THREE.BoxGeometry(0.16, 0.028, 0.03), solid("mouth", "#8a4a3a"), 0, -0.02, 0.375);
+  const mouth = part(head, new THREE.BoxGeometry(0.16, 0.028, 0.05), solid("mouth", "#8a4a3a"), 0, -0.02, 0.30); // tertanam separuh di wajah, tidak melayang/lepas
   for (const sd of [-1, 1]) part(head, ballGeo(0.09), skin, sd * 0.39, 0.2, 0, 0.45, 0.8, 0.7);
   group.scale.setScalar(0.88);
   return { group, tilt, hips, torso, head, eyes, mouth, armL, armR, legL, legR };
@@ -297,7 +297,7 @@ const applyPose = (r: HumanRig, p: Pose, blink = 0, pain = 0) => {
   const set = (l: Limb, a: [number, number, number]) => { l.root.rotation.set(a[0], 0, a[1]); l.joint.rotation.set(a[2], 0, 0); };
   set(r.armL, p.armL); set(r.armR, p.armR); set(r.legL, p.legL); set(r.legR, p.legR);
   for (const e of r.eyes) e.scale.y = blink ? 0.15 : pain > 0.5 ? 0.35 : 1.25;
-  r.mouth.scale.set(1 + pain * 0.5, 1 + pain * 2.2, 1); // mulut meringis saat akting sakit
+  r.mouth.scale.set(1 + pain * 0.4, 1 + pain * 1.1, 1); // mulut meringis saat akting sakit, tetap menempel wajah
   r.mouth.rotation.z = pain * 0.35;
 };
 const poseIdle = (f: number, seed = 0): Pose => {
@@ -617,8 +617,8 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
     }
     box(b, M.steelDark(), tx - 0.26, tx + 0.26, 6.4, 6.95, -3.9, 3.9, 1.2);
     box(b, M.steelDark(), tx - 0.26, tx + 0.26, 9.55, 10.05, -3.9, 3.9, 1.2);
-    strutB(b, M.steel(), V(tx, 0.4, -3.9), V(tx, 6.4, 3.9), 0.09);
-    strutB(b, M.steel(), V(tx, 0.4, 3.9), V(tx, 6.4, -3.9), 0.09);
+    // TANPA palang silang di pintu jembatan (Aldy): jalur peserta bersih,
+    // menara hanya tiang samping + balok atas di atas kepala.
   }
   for (const sd of [-1, 1]) { // main cables + hangers + anchor cables
     let prev = V(24.5, 0.3, sd * 4.4);
@@ -644,8 +644,8 @@ const buildStadium = (): { group: THREE.Group; dyn: Dyn } => {
   bridgeSign.position.set(37, 7.6, -4.35); grp.add(bridgeSign);
 
   // --- start gantry with buzzer lights ---
-  for (const sd of [-1, 1]) box(b, M.steelDark(), -0.75, -0.25, 0, 5.6, sd * 4.9 - 0.25, sd * 4.9 + 0.25, 1);
-  box(b, M.steelDark(), -0.75, -0.25, 5.15, 5.75, -5.15, 5.15, 1);
+  for (const sd of [-1, 1]) box(b, M.steelDark(), -0.75, -0.25, 0, 5.6, sd * 5.7 - 0.25, sd * 5.7 + 0.25, 1); // tiang di luar lintasan: tidak menutup Raka
+  box(b, M.steelDark(), -0.75, -0.25, 5.15, 5.75, -5.95, 5.95, 1);
   const startSign = signPlane(7.4, 1.05, bannerTex("start", "START", "", "#c2453a", "#fff", "#fff"));
   startSign.position.set(-0.18, 5.45, 0); startSign.rotation.y = Math.PI / 2; grp.add(startSign);
   for (let i = 0; i < 3; i++) {
@@ -838,37 +838,38 @@ const blobMesh = (r = 0.62): THREE.Mesh => {
 };
 const buildCast = (root: THREE.Group) => {
   const runners: Runner[] = [];
-  const aheadFinish = [1480, 1560, 1850, 1900, 1945, 1985, 2015, 2045, 2075];
-  // Peserta yang belum melewati pilar MENGEREM dan menunggu di x~31-37 saat
-  // pilar roboh/memantul (f1400-1650), lalu lari lagi mengelilingi pilar yang
-  // sudah berbaring: tidak ada badan menembus pilar. Semua tetap finis
-  // sebelum Raka (2120) agar urutan 10 masuk akal.
+  const aheadFinish = [1520, 1595, 1670, 1745, 1820, 1895, 1970, 2045, 2095];
+  // Raka JELAS paling belakang sebelum insiden (Aldy): 9 peserta depan sudah
+  // melewati zona pilar (x>=45,8) sebelum pilar roboh f1400, melambat dan
+  // menoleh kaget ke insiden, lalu finis satu-satu. Raka merangkak dan finis
+  // TERAKHIR f2120 sebagai urutan 10 sebelum gerbang menutup.
   const aheadMid: Key[][] = [
-    [], [],
-    [[1200, 29], [1400, 34.8], [1500, 35.6], [1650, 35.9]],
-    [[1200, 27.5], [1400, 33.4], [1500, 34.4], [1650, 34.8]],
-    [[1200, 26], [1400, 32.1], [1500, 33.3], [1650, 33.8]],
-    [[1200, 24.8], [1400, 30.9], [1500, 32.2], [1650, 32.8]],
-    [[1200, 23.6], [1400, 29.9], [1500, 31.3], [1650, 32]],
-    [[1200, 22.5], [1400, 29], [1500, 30.5], [1650, 31.3]],
-    [[1200, 20.5], [1400, 26.8], [1500, 28.6], [1650, 29.6]],
+    [[700, 12.00], [900, 25], [1200, 38.5], [1400, 50.2], [1500, 51.6]],
+    [[700, 11.45], [900, 23.5], [1200, 37], [1400, 49.4], [1520, 50.6]],
+    [[700, 10.90], [900, 22], [1200, 35.5], [1400, 48.6], [1540, 49.6]],
+    [[700, 10.35], [900, 20.5], [1200, 34], [1400, 47.9], [1560, 48.8]],
+    [[700, 9.80], [900, 19], [1200, 32.5], [1400, 47.2], [1580, 48.1]],
+    [[700, 9.25], [900, 17.5], [1200, 31], [1400, 46.6], [1600, 47.5]],
+    [[700, 8.70], [900, 16], [1200, 29.5], [1400, 46.1], [1620, 47]],
+    [[700, 8.15], [900, 14.5], [1200, 28], [1400, 45.7], [1640, 46.6]],
+    [[700, 7.60], [900, 13], [1200, 26.5], [1400, 45.3], [1660, 46.2]],
   ];
   const aheadNums = ["012", "027", "035", "048", "056", "063", "071", "084", "092"];
   for (let i = 0; i < 9; i++) { // 9 di depan: wajib agar Raka finis urutan 10 masuk akal
-    const lane = -3.6 + i * 0.8, accent = ACCENTS[i % ACCENTS.length];
+    const lane = -3.6 + i * 0.75, accent = ACCENTS[i % ACCENTS.length]; // lane depan maks 2,4: Raka di 4,35 tidak tertutup
     const rig = buildHuman({ top: "#2c3444", topDark: "#22262e", pants: "#232836", shoes: accent,
       skin: SKINS[i % 4], hair: HAIRS[i % 4], bulk: 1.13 + (i % 3) * 0.05, armor: accent,
       bib: aheadNums[i], helmet: true });
     rig.group.scale.setScalar(0.9);
     const blob = blobMesh(0.72);
     root.add(rig.group, blob);
-    const restX = [53.8, 54.75, 55.7, 56.65, 57.6, 54.3, 55.25, 56.2, 57.15][i], restZ = [-4.4, -4.4, -4.4, -4.4, -4.4, -3.5, -3.5, -3.5, -3.5][i]; // istirahat sisi belakang, jalur koridor Raka bebas
-    runners.push({ rig, blob, lane, kind: "ahead", finishF: aheadFinish[i], restX, restZ, restDur: 260 + Math.min(i, 5) * 45, seed: i * 37.7,
+    const restX = [56.9, 55.8, 54.7, 53.6, 57.2, 56.1, 55.0, 53.9, 54.5][i], restZ = [-4.4, -4.4, -4.4, -4.4, -3.3, -3.3, -3.3, -3.3, -2.2][i]; // grid istirahat belakang tanpa saling menembus, jalur koridor Raka bebas
+    runners.push({ rig, blob, lane, kind: "ahead", finishF: aheadFinish[i], restX, restZ, restDur: 120, seed: i * 37.7,
       xKeys: [[0, -13.6 - (i % 4) * 0.5], [210, -0.6], [600, -0.6], ...aheadMid[i], [aheadFinish[i], 52.6],
-        [aheadFinish[i] + 260 + Math.min(i, 5) * 45, restX], [2550, restX]] });
+        [aheadFinish[i] + 120, restX], [2550, restX]] });
   }
   const behindNums = ["105", "118"]; // dikurangi atas penilaian Aldy: total peserta visual 12
-  const behindLanes = [-3.6, 2.8]; // baris kedua di belakang garis start, lane sama dgn peserta depan
+  const behindLanes = [-3.6, 2.4]; // baris kedua di belakang garis start, lane sama dgn peserta depan
   for (let i = 0; i < 2; i++) {
     const lane = behindLanes[i], accent = ACCENTS[(i + 4) % ACCENTS.length];
     const rig = buildHuman({ top: "#2c3444", topDark: "#22262e", pants: "#232836", shoes: accent,
@@ -878,10 +879,10 @@ const buildCast = (root: THREE.Group) => {
     const blob = blobMesh(0.72);
     root.add(rig.group, blob);
     runners.push({ rig, blob, lane, kind: "behind", finishF: 9999, restX: 50.2, restZ: lane, restDur: 260, seed: 300 + i * 41.3,
-      xKeys: [[0, -15.6 - i * 0.4], [210, -2.9], [600, -2.9], [1100, 11.5 + i * 0.7], [1500, 21.5 + i * 0.8],
-        [1900, 30.5 + i * 0.8], [2150, 39.5 + i * 0.7], [2320, 50.15 - i * 0.5], [2550, 50.15 - i * 0.5]] });
+      xKeys: [[0, -15.6 - i * 0.4], [210, -2.9], [600, -2.9], [1100, 6.5 + i * 0.5], [1500, 14 + i * 0.6],
+        [1900, 26 + i * 0.7], [2150, 36 + i * 0.6], [2320, 49.5 - i * 0.5], [2550, 49.5 - i * 0.5]] }); // selalu di belakang Raka, tidak finis
   }
-  // Raka: kurus, jaket kedodoran, sepatu lusuh, nomor 099, ujung barisan depan (lane z=3.9)
+  // Raka: kurus, jaket kedodoran, sepatu lusuh, nomor 099, lane terdepan kamera z=4,35 agar tidak tertutup pemain lain
   const raka = buildHuman({ top: "#7a8a4a", topDark: "#5d6b38", pants: "#4a4238", shoes: "#8a7358",
     skin: "#e8b088", hair: "#23202a", bulk: 0.72, jacket: true, bib: "099" });
   raka.group.scale.setScalar(0.86);
@@ -923,10 +924,10 @@ const buildCast = (root: THREE.Group) => {
   vip.rig.group.position.y = 7.47;
   return { runners, raka, rakaBlob, medic, official, operator, commentator, vip };
 };
-const RAKA_X: Key[] = [[0, -13.8], [210, -0.6], [600, -0.6], [680, 2.6], [800, 5.2], [980, 11],
-  [1160, 17.5], [1310, 24], [1400, 29.5], [1500, 39.9], [1620, 42.3], [1750, 42.6], [1950, 47.5],
-  [2120, 52.6], [2250, 54.2], [2380, 63], [2550, 77.6]];
-const RAKA_Z: Key[] = [[0, 4.4], [210, 3.65], [1500, 3.65], [1620, 1.95], [2120, 1.95], [2300, 1.15], [2550, 1.05]];
+const RAKA_X: Key[] = [[0, -13.8], [210, -0.6], [600, -0.6], [680, 1.6], [800, 3.8], [980, 8.2],
+  [1160, 14.2], [1310, 20.2], [1400, 26.8], [1450, 33.2], [1500, 39.9], [1620, 42.3], [1750, 42.6], [1950, 47.5],
+  [2120, 52.6], [2250, 54.2], [2380, 63], [2550, 77.6]]; // tertinggal jauh dari rombongan sampai jembatan
+const RAKA_Z: Key[] = [[0, 4.4], [210, 4.35], [1310, 4.35], [1450, 3.65], [1500, 3.65], [1620, 1.95], [2120, 1.95], [2300, 1.15], [2550, 1.05]];
 const rakaPoseAt = (f: number, x: number): { pose: Pose; pain: number; yaw: number; airY: number } => {
   const jumpY = f > 600 && f < 1400 ? hurdleJumpY(x) : 0;
   let pose: Pose, yaw = 1.22, pain = 0;
@@ -1026,15 +1027,18 @@ const pillarAt = (f: number): { pos: THREE.Vector3; dir: THREE.Vector3 } => {
     const pivot = V(mixN(42.6, 42.2, u), mixN(DECK_Y + 0.06, 2.25, Math.sqrt(u)), mixN(-2.55, -2.2, Math.sqrt(u)));
     return { pos: pivot.addScaledVector(dir, PILLAR_HALF), dir };
   }
-  // Memantul seperti gabus ke arah tepi belakang, lalu berbaring memanjang
-  // di dek belakang (z~-2,45): bebas rail, bebas jalur merangkak Raka (z~2,26).
+  // Pilar baja BERAT (Aldy): sesudah kontak bahu hampir TIDAK mantul — pusat
+  // tidak pernah naik, hanya recoil pendek ke belakang lalu bergeser/
+  // menggelinding berat dan berhenti berbaring di dek belakang (z~-1,9):
+  // bebas rail, bebas jalur merangkak Raka. Efek gabus terbaca dari kontak
+  // bahu + reaksi + grafik Damar, bukan lompatan tinggi.
   const keys: { f: number; pos: THREE.Vector3; dir: THREE.Vector3 }[] = [
     { f: 1500, pos: V(40.38, 3.52, 1.40), dir: V(-0.430, 0.301, 0.851).normalize() },
-    { f: 1545, pos: V(41.30, 5.45, 0.55), dir: V(-0.15, 0.83, 0.53).normalize() },
-    { f: 1590, pos: V(41.20, 4.95, -1.35), dir: V(0.73, 0.68, -0.08).normalize() },
-    { f: 1635, pos: V(40.85, 3.05, -2.15), dir: V(0.98, 0.20, -0.02).normalize() },
-    { f: 1675, pos: V(40.70, 2.16, -2.45), dir: V(0.995, 0.012, 0.045).normalize() },
-    { f: 2550, pos: V(40.70, 2.16, -2.45), dir: V(0.995, 0.012, 0.045).normalize() },
+    { f: 1545, pos: V(40.46, 3.44, 1.08), dir: V(-0.40, 0.24, 0.88).normalize() },
+    { f: 1600, pos: V(40.58, 3.02, 0.30), dir: V(0.10, 0.14, 0.98).normalize() },
+    { f: 1660, pos: V(40.66, 2.55, -0.85), dir: V(0.68, 0.06, 0.73).normalize() },
+    { f: 1725, pos: V(40.70, 2.20, -1.85), dir: V(0.97, 0.015, 0.24).normalize() },
+    { f: 2550, pos: V(40.70, 2.20, -1.85), dir: V(0.97, 0.015, 0.24).normalize() },
   ];
   let i = 0;
   while (i < keys.length - 2 && f > keys[i + 1].f) i++;
@@ -1080,19 +1084,20 @@ const CAM_SHOTS: Shot[] = [
   fixedShot(0, V(22, 15, 36), V(0, 2, -2), 46), // wide stadion: peserta masuk terowongan
   mcFront(80), // Bung Adi membuka siaran, disorot dari depan
   mcFront(245, 7.6), // push-in pelan selama ejekan 099
-  rakaFront(300, 5.6, 2.3, 1.6, 1.95), // depan Raka di garis start (dialog batin)
-  rakaFront(455, 4.3, 2.1, 1.2, 1.95), // close-up mata/wajah Raka saat tekad
-  rakaFront(545, 5.2, 1.7, 1.4, 1.35), // kamera turun mengikuti crouch start
+  rakaFront(300, 5.6, 2.3, 0.6, 1.95), // depan Raka di garis start (dialog batin)
+  rakaFront(455, 4.3, 2.1, 0.5, 1.95), // close-up mata/wajah Raka saat tekad
+  rakaFront(545, 5.2, 1.7, 0.6, 1.35), // kamera turun mengikuti crouch start
   fixedShot(605, V(8.5, 3.4, 11), V(-0.6, 1.8, 0.5), 44), // depan garis start: buzzer, rombongan meluncur ke kamera
   { f: 642, pos: (c) => V(c.rx + 3.4, c.gy + 0.55, c.rz + 1.7), look: (c) => V(c.rx, c.gy + 0.3, c.rz), fov: 42 }, // close-up kaki lusuh menapak
-  rakaFront(690, 6.2, 2.6, 2.2, 2.0), // tracking depan Raka yang sengaja di belakang
-  mcFront(760, 8.0), // Bung Adi: "099 masih santai di belakang"
-  mcFront(800, 7.6),
+  { f: 655, pos: (c) => V(c.rx - 7, c.gy + 7.5, c.rz + 19), look: (c) => V(c.rx + 6.5, c.gy + 1.2, c.rz - 3), fov: 48 }, // wide lomba: Raka foreground tertinggal, rombongan jauh di depan
+  { f: 725, pos: (c) => V(c.rx - 7, c.gy + 7.5, c.rz + 19), look: (c) => V(c.rx + 6.5, c.gy + 1.2, c.rz - 3), fov: 48 },
+  mcFront(770, 8.0), // Bung Adi: "099 masih santai di belakang"
+  mcFront(805, 7.6),
   rakaFront(845, 6.0, 2.7, 2.0, 2.05), // depan Raka: "biar mereka duluan"
   rakaFront(945, 6.0, 2.7, 2.0, 2.05),
   mcFront(1005, 8.0), // Bung Adi: "tertinggal jauh"
   fixedShot(1085, V(28, 8.5, 26), V(38, 3.5, -1), 46), // wide depan jembatan + drone masuk
-  fixedShot(1235, V(33, 7, 22), V(39, 3.8, 0), 44),
+  fixedShot(1235, V(30, 8, 26), V(36, 3.2, 0), 46), // wide jembatan: peserta depan sudah menyeberang, Raka baru masuk
   rakaFront(1300, 6.0, 2.6, 2.4, 2.0), // depan Raka di jembatan (dialog batin)
   rakaFront(1395, 6.0, 2.6, 2.4, 2.05),
   fixedShot(1435, V(47, 6.5, 19), V(40.5, 3.6, 0), 44), // aksi: drone-kabel-pilar roboh
@@ -1273,9 +1278,18 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
   // --- Raka ---
   const rp = rakaPoseAt(f, rx);
   const rGround = groundYAt(rx) + deckLift(rx, rz);
+  { // Raka menoleh tepat ke kamera saat bicara (Aldy): kepala+mata eye-contact
+    const talkK = RAKA_TALK.reduce((k, [a, b]) => Math.max(k, smoother(seg(f, a - 14, a + 10)) * (1 - smoother(seg(f, b - 10, b + 14)))), 0);
+    if (talkK > 0) {
+      const headYCam = f < 430 ? 0.61 : f < 600 ? 0.41 : f < 1620 ? 0.03 : f < 1760 ? 0.35 : f < 2100 ? 0.03 : -0.53;
+      rp.pose.headY = mixN(rp.pose.headY, headYCam, talkK);
+      rp.pose.headX = mixN(rp.pose.headX, f < 600 ? -0.12 : f > 1760 && f < 2100 ? -0.95 : -0.05, talkK);
+      rp.pose.headZ = mixN(rp.pose.headZ, 0, talkK);
+    }
+  }
   applyPose(cast.raka, rp.pose, blink, rp.pain);
   { const tp = talkPulse(f, RAKA_TALK);
-    if (tp > 0) cast.raka.mouth.scale.y *= 1 + tp * 1.6; }
+    if (tp > 0) cast.raka.mouth.scale.y *= 1 + tp * 0.9; }
   cast.raka.group.position.set(rx, rGround + 0.02 + rp.airY, rz); // sol tepat di dek, tidak tembus
   cast.raka.group.rotation.y = rp.yaw;
   cast.rakaBlob.position.set(rx, rGround + 0.035, rz + 0.05);
@@ -1288,12 +1302,13 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     let z = laneZ(rn.lane, x);
     { // menghindar pilar roboh/berbaring di dek belakang z~-2,45: swerve halus ke tengah
       const dodge = smoother(seg(x, 30, 35)) * (1 - smoother(seg(x, 45.5, 48.5))) * seg(f, 1050, 1200); // hindari platform pilar sejak sebelum roboh
-      if (dodge > 0) z = mixN(z, Math.max(z, -1.25), dodge);
+      if (dodge > 0) z = mixN(z, Math.max(z, 0.1), dodge); // lane tengah bebas pilar berbaring + Raka merangkak
     }
     if (rn.kind === "ahead" && rn.lane > 0.8 && f > 1600 && f < 2120) { // menyalip Raka yang merangkak: geser ke tengah, tidak menembus badannya
       const prox = smoother(seg(x, rx - 5, rx - 2)) * (1 - smoother(seg(x, rx + 2, rx + 5))) * (1 - smoother(seg(x, 48, 51)));
       z = mixN(z, 0.75, prox); // lane salip tengah, bebas Raka dan pilar
     }
+    if (rn.kind === "ahead" && x > 47) z = mixN(z, rn.restZ + 0.9, smoother(seg(x, 47, 51))); // jalur finis belakang terpisah per baris, Raka tidak tertutup
     if (rn.kind === "ahead" && f > rn.finishF) z = mixN(z, rn.restZ, smoother(seg(f, rn.finishF, rn.finishF + rn.restDur)));
     const jumpY = f > 600 && x < 26 ? hurdleJumpY(x) : 0;
     const gY = groundYAt(x) + deckLift(x, z);
@@ -1301,16 +1316,16 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     if (f < 210) pose = poseWalk(x / 1.9 + rn.seed);
     else if (f < 420) { pose = poseIdle(f, rn.seed); yaw = 0.9; }
     else if (f < 600) { pose = lerpPose(poseIdle(f, rn.seed), poseCrouchStart(f), smoother(seg(f, 420, 540))); yaw = 1.05; }
-    else if (rn.kind === "ahead" && f > rn.finishF + 260) {
+    else if (rn.kind === "ahead" && f > rn.finishF + 130) {
       pose = f < rn.finishF + 700 ? poseCelebrate(f, rn.seed) : poseIdle(f, rn.seed);
       yaw = mixN(1.22, -0.5, smoother(seg(f, rn.finishF + 200, rn.finishF + 420))); // berbalik menonton finis
     } else if (rn.kind === "behind" && f > 2320) { pose = poseFrustrated(f, rn.seed); yaw = 1.3; }
     else {
       const speed = (keyBlend(rn.xKeys, Math.min(2550, f + 12), 0.4) - x) / 12;
-      if (f > 1380 && f < 1720 && speed < 0.016 && x > 27 && x < 40) {
-        // mengerem menunggu pilar stabil: berdiri waspada menatap pilar/Raka
+      if (rn.kind === "ahead" && f > 1440 && f < 1780 && speed < 0.02 && x > 44) {
+        // sudah melewati pilar: melambat, menoleh kaget ke insiden di belakang
         pose = poseIdle(f, rn.seed);
-        pose.torsoX = 0.16; pose.headY = -0.55; pose.headX = -0.12;
+        pose.torsoX = 0.16; pose.headY = -0.95; pose.headX = -0.12;
         pose.armR = [-1.35, -0.4, -0.3]; // menunjuk insiden
       } else {
         pose = poseRun(x / 2.35 + rn.seed, Math.max(0.45, Math.min(1, speed / 0.055)));
@@ -1353,13 +1368,15 @@ const Inner: React.FC<{ frame: number; preview: PreviewToggles }> = ({ frame, pr
     const com = cast.commentator;
     const comTalk = talkPulse(f, ADI_TALK);
     const comPose = poseIdle(f, 23);
-    if (comTalk > 0) { // gestur siaran: tangan kanan terangkat, kepala mengangguk
+    if (comTalk > 0) { // gestur siaran + menoleh tepat ke kamera saat bicara
       comPose.armR = [-1.15 + Math.sin(f / 7) * 0.22, -0.55, -0.55];
       comPose.armL = [-0.75, 0.4, -0.9];
-      comPose.headX = Math.sin(f / 9) * 0.07;
+      comPose.headX = Math.sin(f / 9) * 0.05;
+      comPose.headY = -0.35; // badan yaw 0,35 -> wajah lurus ke kamera depan bilik
+      comPose.headZ = 0;
     }
     applyPose(com.rig, comPose, blink);
-    if (comTalk > 0) com.rig.mouth.scale.y *= 1 + comTalk * 1.8;
+    if (comTalk > 0) com.rig.mouth.scale.y *= 1 + comTalk * 1.1;
     com.rig.group.rotation.y = 0.35;
     com.blob.visible = false;
     const vip = cast.vip;

@@ -115,12 +115,12 @@ const buildDamar = (): DamarRig => {
   const eyes = [-1, 1].map((sd) =>
     part(head, ball(0.05), lam("#17141c"), sd * 0.145, 0.25, 0.365, 1, 1.3, 0.6));
   const brows = [-1, 1].map((sd) => {
-    const b = box(head, hair, 0.19, 0.045, 0.04, sd * 0.15, 0.4, 0.37);
+    const b = box(head, hair, 0.19, 0.045, 0.05, sd * 0.15, 0.4, 0.325); // alis tertanam di wajah
     b.rotation.z = sd * -0.08; return b;
   });
   part(head, ball(0.05), skin, 0, 0.13, 0.39, 0.8, 1, 0.8); // nose
-  const mouthO = part(head, new THREE.TorusGeometry(0.065, 0.028, 10, 18), lam("#7a3b2e"), 0, -0.03, 0.375);
-  const mouthGrin = new THREE.Group(); mouthGrin.position.set(0, 0.02, 0.37); head.add(mouthGrin);
+  const mouthO = part(head, new THREE.TorusGeometry(0.065, 0.028, 10, 18), lam("#7a3b2e"), 0, -0.03, 0.305); // menempel wajah
+  const mouthGrin = new THREE.Group(); mouthGrin.position.set(0, 0.02, 0.30); head.add(mouthGrin); // menempel wajah
   const grinArc = part(mouthGrin, new THREE.TorusGeometry(0.13, 0.032, 10, 20, Math.PI), lam("#7a3b2e"), 0, 0, 0);
   grinArc.rotation.z = Math.PI; // arc opens upward = smile curve
   box(mouthGrin, lam("#ffffff"), 0.17, 0.05, 0.02, 0, -0.045, 0.005); // teeth
@@ -173,7 +173,7 @@ const buildOperator = (): OperatorRig => {
     cup.castShadow = false;
   }
   part(head, ball(0.05), skin, 0, 0.12, 0.38, 0.8, 1, 0.8);
-  const mouth = box(head, lam("#8a4a3a"), 0.15, 0.028, 0.03, 0, -0.03, 0.365);
+  const mouth = box(head, lam("#8a4a3a"), 0.15, 0.028, 0.05, 0, -0.03, 0.295); // tertanam separuh di wajah
   const boom = cyl(head, lam("#232836"), 0.02, 0.5, 0.3, 0.0, 0.3);
   boom.rotation.set(-0.55, 0, 1.1);
   group.scale.setScalar(0.9);
@@ -618,7 +618,7 @@ const replayAt = (f: number) => {
   const K: [number, number, number, number, number][] = [
     [0, -1.42, 5.6, 0.5, 0], [0.06, -1.4, 5.55, 0.5, 1],
     [0.42, -0.84, 4.55, 0.34, 1], // contact with shoulder
-    [0.5, -0.42, 4.7, 0.72, 1], // bounce up-right, rotasi landai
+    [0.5, -0.46, 4.57, 0.40, 1], // pilar berat: recoil sangat sedikit, hampir tidak mantul
     [0.68, -0.05, 3.95, 1.28, 1],
     [0.8, 0.02, 3.22, 1.42, 1], // lands lying on replay ground
     [0.9, 0.02, 3.22, 1.42, 1], [1, -1.42, 5.6, 0.5, 0], // rewind fade (replay UI)
@@ -715,7 +715,14 @@ const Inner: React.FC<{ frame: number }> = ({ frame }) => {
   damar.head.rotation.x = -0.34 * (surprise + study) - 0.2 * grin + 0.05 * walkAmt
     + grin * 0.07 * Math.sin((f - 3400) / 16);
   damar.head.rotation.z = 0.14 * surprise + study * 0.1 * Math.sin(f / 11);
-  damar.head.rotation.y = -0.22 * surprise - 0.15 * grin; // wajah tetap terlihat dari shot depan
+  damar.head.rotation.y = -0.22 * surprise - 0.15 * grin;
+  { const talkK = talkPulseC(f, DAMAR_TALK) > 0 && !(f > 2820 && f < 2900) ? 1 : 0; // inti studi layar tetap menatap monitor
+    if (talkK) { // menoleh tepat ke kamera shot depan saat bicara (Aldy)
+      const headYCam = f < 2620 ? 0.14 : 0.43 + 0.14 * study - 0.08 * grin;
+      damar.head.rotation.y = mix(damar.head.rotation.y, headYCam, 0.92);
+      damar.head.rotation.x = mix(damar.head.rotation.x, -0.06, 0.85);
+      damar.head.rotation.z = mix(damar.head.rotation.z, 0, 0.85);
+    } }
   // expression: wide eyes + O mouth -> narrowed grin with teeth
   const blink = (f % 137) < 4 && surprise < 0.5 ? 0.12 : 1;
   for (const e of damar.eyes) e.scale.set(1 + 0.35 * surprise, (1.3 + 0.55 * surprise - 0.45 * grin) * blink, 0.6);
@@ -752,7 +759,7 @@ const Inner: React.FC<{ frame: number }> = ({ frame }) => {
     operator.armL.joint.rotation.x = -0.55;
     operator.armR.joint.rotation.x = -0.55;
     const lookDamar = smoother(seg(f, 2500, 2560)) * (1 - smoother(seg(f, 2620, 2720)));
-    operator.head.rotation.y = 0.45 * lookDamar; // menoleh ke Damar (kiri operator)
+    operator.head.rotation.y = 0.45 * lookDamar * (1 - smoother(seg(f, 2552, 2562)) * (1 - smoother(seg(f, 2578, 2592)))); // saat "Siap." wajah lurus ke kamera
     const nod = f >= 2556 && f <= 2596 ? Math.sin((f - 2556) / 40 * Math.PI * 2) * 0.16 : 0;
     operator.head.rotation.x = 0.14 * (1 - lookDamar) + nod;
     const opTalk = f >= 2560 && f <= 2575 ? 0.55 + 0.45 * Math.sin(f * 1.65) : 0;
